@@ -69,6 +69,7 @@ service cloud.firestore {
     }
     // Meus materiais (aba do Hangar): cadernos, notas e arquivos de estudo de cada pessoa. Só o dono lê e grava (a Claudia, só os do Juan).
     // Arquivo (PDF ou imagem já comprimida) em partes de até 700 mil caracteres, no máximo 20 partes (PDF de até 10 MB).
+    // Nota = folha de caderno: html (texto formatado), camada (formas, traços, caixas e imagens, em JSON) e pag (tipo de folha).
     match /estudoPessoal/{uid} {
       match /cadernos/{id} {
         allow read, delete: if doJuan(uid);
@@ -78,6 +79,7 @@ service cloud.firestore {
       match /notas/{id} {
         allow read, delete: if doJuan(uid);
         allow create, update: if doJuan(uid) && txt(request.resource.data, 'titulo', 120) && txt(request.resource.data, 'texto', 60000)
+          && txt(request.resource.data, 'html', 200000) && txt(request.resource.data, 'camada', 300000) && txt(request.resource.data, 'pag', 300)
           && txt(request.resource.data, 'caderno', 40) && request.resource.data.ordem is number;
       }
       match /arquivos/{id} {

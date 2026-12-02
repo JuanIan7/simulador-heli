@@ -1,14 +1,18 @@
 // Aba "Meus materiais" do Hangar: cadernos, notas e arquivos de estudo de cada um, visíveis só para o dono (substitui o Hangar particular do Juan, 02/12/2026).
 // Banco: estudoPessoal/{uid}/cadernos/{id} = { nome, ordem, em }
-//        estudoPessoal/{uid}/notas/{id}    = { titulo, texto, caderno ('' = nota solta), ordem, em, alt }
-//        estudoPessoal/{uid}/arquivos/{id} = { nome, mime, tamanho, partes, nota, caderno, mini, em } + partes/{n} = { b64 }
+//        estudoPessoal/{uid}/notas/{id}    = { titulo, texto, html, camada, pag, caderno ('' = nota solta), ordem, em, alt }
+//          a nota é uma página de caderno (caderno.js): `html` = texto formatado, `camada` = formas, traços, caixas e imagens (JSON),
+//          `pag` = tipo de folha, régua e tamanho (JSON); `texto` é a cópia sem formatação, para a busca e o resumo da lista.
+//        estudoPessoal/{uid}/arquivos/{id} = { nome, mime, tamanho, partes, nota, caderno, mini, naPagina, em } + partes/{n} = { b64 }
+//          naPagina = imagem colocada dentro da folha da nota (não aparece na lista de arquivos; some junto com a nota).
 // Arquivos ficam no próprio Firestore, em partes de até 700 mil caracteres (mesmo esquema dos documentos do Diário de voo):
 // o Firebase Storage exige o plano pago. PDF até 10 MB; imagem é comprimida no aparelho antes de subir; vídeo não entra.
 import { doc, setDoc, updateDoc, deleteDoc, getDocs, collection, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { criarCaderno } from './caderno.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const limpa = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-const PARTE = 700000, MAX_PARTES = 20, MAX_PDF = 10 * 1024 * 1024, MAX_TEXTO = 60000;
+const PARTE = 700000, MAX_PARTES = 20, MAX_PDF = 10 * 1024 * 1024, MAX_HTML = 200000, MAX_CAMADA = 300000;
 const dataTxt = (t) => t?.seconds ? new Date(t.seconds * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '';
 const tam = (b) => b >= 1048576 ? (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
@@ -17,16 +21,28 @@ let dados = { cadernos: [], notas: [], arquivos: [], pronto: false, erro: '' };
 let ver = { t: 'inicio', id: '' }; // inicio | caderno | nota
 let sel = new Set(), selecionando = false, busca = '', enviando = '', salvando = '';
 let timerSalvar = null, pendente = null, gravarPendente = null; // nota com texto ainda não gravado (grava ao sair da nota)
+// A folha aberta (caderno.js) vive fora do desenho da aba: quando a aba é redesenhada, o mesmo editor volta para o lugar, sem perder o cursor nem o que foi feito.
+let editor = null, agendarAtual = null, limparSoltas = null;
+const urlsPagina = new Map(); // imagens da folha já montadas (id → endereço local)
+function fecharEditor(gravar = true) {
+  if (!editor) return;
+  if (gravar && pendente) gravarPendente?.();
+  if (gravar) limparSoltas?.(editor.imagensSoltas());
+  editor.destruir(); editor = null;
+  urlsPagina.forEach((u) => URL.revokeObjectURL(u)); urlsPagina.clear();
+}
 
 // fechar o app ou trocar de aplicativo no celular também grava o que estava pendente
 if (typeof window !== 'undefined') { const sai = () => { if (pendente) gravarPendente?.(); }; window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sai(); }); }
 export const digitandoMeus = () => {
   const a = document.activeElement;
-  return !!(a && a.closest && a.closest('[data-painel="meus"]') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'file');
+  if (document.querySelector('.cdn-modal') || editor?.ocupado()) return true;
+  return !!(a && a.closest && a.closest('[data-painel="meus"]') && ((/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'file') || a.isContentEditable));
 };
 
 // Ouve as três coleções do dono. Devolve as funções para parar (o main guarda em `parar`).
 export function ouvirMeus({ db, uid, aoMudar }) {
+  fecharEditor(false); clearTimeout(timerSalvar); pendente = null;
   dados = { cadernos: [], notas: [], arquivos: [], pronto: false, erro: '' };
   ver = { t: 'inicio', id: '' }; sel = new Set(); selecionando = false; busca = '';
   const base = ['estudoPessoal', uid];
@@ -42,7 +58,7 @@ export function ouvirMeus({ db, uid, aoMudar }) {
 
 // ---------- telas ----------
 const notasDe = (cid) => dados.notas.filter((n) => (n.caderno || '') === cid);
-const arqsDe = ({ nota = '', caderno = '' }) => dados.arquivos.filter((a) => (a.nota || '') === nota && (nota || (a.caderno || '') === caderno));
+const arqsDe = ({ nota = '', caderno = '' }) => dados.arquivos.filter((a) => !a.naPagina && (a.nota || '') === nota && (nota || (a.caderno || '') === caderno));
 const resumo = (t) => { const s = limpa(t, 160); return s.length >= 160 ? s.slice(0, 157) + '…' : s; };
 
 function cartaoArquivo(a) {
@@ -56,10 +72,10 @@ const blocoArquivos = (lista, alvo) => `<div class="mm-arqs">${lista.map(cartaoA
   <label class="btn mm-enviar">📎 Acrescentar PDF ou imagem<input type="file" accept="application/pdf,image/*" multiple hidden data-mm-arquivo="${esc(alvo)}"></label>`;
 
 function linhaNota(n, { mover = false, marcar = false } = {}) {
-  const na = dados.arquivos.filter((a) => a.nota === n.id).length;
+  const na = arqsDe({ nota: n.id }).length;
   return `<div class="mm-nota">
     ${marcar ? `<input type="checkbox" class="mm-marca" data-mm-sel="${esc(n.id)}" ${sel.has(n.id) ? 'checked' : ''} aria-label="Selecionar ${esc(n.titulo || 'nota')}">` : ''}
-    <button type="button" class="mm-nota-abre" data-mm-nota="${esc(n.id)}"><b>${esc(n.titulo || 'Sem título')}</b><span class="sub">${esc(resumo(n.texto)) || 'Nota vazia'}</span>
+    <button type="button" class="mm-nota-abre" data-mm-nota="${esc(n.id)}"><b>${esc(n.titulo || 'Sem título')}</b><span class="sub">${esc(resumo(n.texto)) || (n.camada ? 'Página com desenhos' : 'Nota vazia')}</span>
       <span class="sub mm-meta">${n.alt || n.em ? 'editada ' + dataTxt(n.alt || n.em) : ''}${na ? ` · 📎 ${na}` : ''}</span></button>
     ${mover ? `<span class="mm-mover"><button type="button" class="mini" data-mm-sobe="${esc(n.id)}" aria-label="Subir">↑</button><button type="button" class="mini" data-mm-desce="${esc(n.id)}" aria-label="Descer">↓</button></span>` : ''}</div>`;
 }
@@ -73,7 +89,7 @@ function telaInicio() {
     ${q ? `<div class="mm-lista">${achadas.map((n) => linhaNota(n)).join('') || '<p class="sub">Nada encontrado.</p>'}</div>` : ''}</div>
   <div id="mmNovoCad" hidden class="caixa"><form id="mmCadForm" class="linha-acao"><input id="mmCadNome" maxlength="80" placeholder="Nome do caderno (ex.: Teoria de voo)" style="flex:1 1 220px" autocomplete="off"><button class="pri" type="submit">Criar</button></form></div>
   <div class="caixa"><h3>Cadernos</h3>
-    ${dados.cadernos.length ? `<div class="mm-cads">${dados.cadernos.map((c) => { const nn = notasDe(c.id).length, na = arqsDe({ caderno: c.id }).length + dados.arquivos.filter((a) => a.caderno === c.id && a.nota).length; return `<button type="button" class="mm-cad" data-mm-cad="${esc(c.id)}"><b>📚 ${esc(c.nome)}</b><span class="sub">${nn} ${nn === 1 ? 'nota' : 'notas'}${na ? ` · ${na} ${na === 1 ? 'arquivo' : 'arquivos'}` : ''}</span></button>`; }).join('')}</div>` : '<p class="sub">Crie um caderno por assunto (Teoria de voo, Emergências do R22...) e coloque as notas dentro, na ordem das aulas.</p>'}</div>
+    ${dados.cadernos.length ? `<div class="mm-cads">${dados.cadernos.map((c) => { const nn = notasDe(c.id).length, na = arqsDe({ caderno: c.id }).length + dados.arquivos.filter((a) => a.caderno === c.id && a.nota && !a.naPagina).length; return `<button type="button" class="mm-cad" data-mm-cad="${esc(c.id)}"><b>📚 ${esc(c.nome)}</b><span class="sub">${nn} ${nn === 1 ? 'nota' : 'notas'}${na ? ` · ${na} ${na === 1 ? 'arquivo' : 'arquivos'}` : ''}</span></button>`; }).join('')}</div>` : '<p class="sub">Crie um caderno por assunto (Teoria de voo, Emergências do R22...) e coloque as notas dentro, na ordem das aulas.</p>'}</div>
   <div class="caixa"><div class="cab"><h3>Notas soltas</h3>${soltas.length > 1 || selecionando ? `<button type="button" class="mini" data-mm-selecionar>${selecionando ? 'Cancelar' : 'Juntar num caderno'}</button>` : ''}</div>
     ${selecionando ? `<p class="sub">Marque as notas e escolha o caderno. Elas entram na ordem em que estão aqui.</p>
       <form id="mmJuntar" class="linha-acao"><select id="mmJuntarCad"><option value="">Caderno novo…</option>${dados.cadernos.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select><input id="mmJuntarNome" maxlength="80" placeholder="Nome do caderno novo" style="flex:1 1 180px"><button class="pri" type="submit">Juntar ${sel.size || ''}</button></form>` : ''}
@@ -92,12 +108,12 @@ function telaCaderno(c) {
 }
 
 function telaNota(n) {
-  const c = dados.cadernos.find((x) => x.id === n.caderno);
+  const c = dados.cadernos.find((x) => x.id === n.caderno), tit = pendente?.id === n.id ? pendente.titulo : n.titulo;
   return `<div class="linha-acao"><button class="mini" data-mm-volta>← ${c ? esc(c.nome) : 'Meus materiais'}</button><span class="sub" id="mmSalvo">${salvando || (n.alt ? 'salva ' + dataTxt(n.alt) : '')}</span></div>
   <div class="caixa mm-editor">
-    <input id="mmTitulo" class="mm-titulo" value="${esc(n.titulo)}" maxlength="120" placeholder="Título (ex.: Aula 1: aerodinâmica)" autocomplete="off">
-    <textarea id="mmTexto" rows="14" maxlength="${MAX_TEXTO}" placeholder="Escreva aqui. Salva sozinho enquanto você digita.">${esc(n.texto)}</textarea>
+    <input id="mmTitulo" class="mm-titulo" value="${esc(tit)}" maxlength="120" placeholder="Título (ex.: Aula 1: aerodinâmica)" autocomplete="off">
     <label class="mm-cadsel">Caderno: <select id="mmNotaCad"><option value="">(nota solta)</option>${dados.cadernos.map((x) => `<option value="${esc(x.id)}" ${x.id === n.caderno ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
+  <div id="mmPagina"></div>
   <div class="caixa"><h3>Arquivos desta nota</h3>${blocoArquivos(arqsDe({ nota: n.id }), 'n:' + n.id)}</div>
   <div class="linha-acao"><button class="fantasma mm-perigo" data-mm-notadel="${esc(n.id)}">Apagar esta nota</button></div>`;
 }
@@ -111,28 +127,29 @@ export function telaMeus() {
     corpo = c ? telaCaderno(c) : n ? telaNota(n) : telaInicio();
   }
   return `<div class="cab"><h2>Meus materiais de estudo</h2><span class="selo ok">🔒 só você vê</span></div>
-  <p class="intro">Suas notas, cadernos e arquivos de estudo. Ninguém da turma vê o que está aqui. Aceita PDF (até 10 MB) e imagem (comprimida antes de subir); vídeo não.</p>
+  <p class="intro">Suas notas, cadernos e arquivos de estudo. Ninguém da turma vê o que está aqui. Cada nota é uma folha de caderno: dá para formatar a letra, desenhar formas, pôr caixas de texto e imagens. Aceita PDF (até 10 MB) e imagem (comprimida antes de subir); vídeo não.</p>
   ${enviando ? `<p class="mm-enviando">${esc(enviando)}</p>` : ''}${corpo}`;
 }
 
 // ---------- arquivos ----------
 const lerDataUrl = (b) => new Promise((ok, ruim) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = ruim; r.readAsDataURL(b); });
 // Imagem grande: lado maior até 1600 px em JPEG; se ainda passar de 700 KB, aperta mais. A miniatura (240 px) vai junto, para a lista.
-async function comprimir(file) {
+async function comprimir(file, lado = 1600) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, ruim) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ruim(new Error('imagem')); i.src = url; });
     const desenha = (lado, q) => {
-      const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, lado / Math.max(w, h));
+      const w = img.naturalWidth || 300, h = img.naturalHeight || 300, k = Math.min(1, lado / Math.max(w, h));
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
       return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', q));
     };
-    let b = await desenha(1600, 0.82);
-    if (b.size > 700e3) b = await desenha(1400, 0.72);
-    if (b.size > 1.2e6) b = await desenha(1100, 0.65);
+    let b = await desenha(lado, 0.82);
+    if (b.size > 700e3) b = await desenha(lado * 0.875, 0.72);
+    if (b.size > 1.2e6) b = await desenha(lado * 0.69, 0.65);
     const mini = await lerDataUrl(await desenha(240, 0.6));
-    return { blob: b, mini: mini.length <= 40000 ? mini : '' };
+    const k = Math.min(1, lado / Math.max(img.naturalWidth || 300, img.naturalHeight || 300));
+    return { blob: b, mini: mini.length <= 40000 ? mini : '', w: Math.round((img.naturalWidth || 300) * k), h: Math.round((img.naturalHeight || 300) * k) };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -165,6 +182,20 @@ async function enviar(arqs, alvo, ctx) {
   }
   enviando = ''; render();
   if (ok) toast(ok === 1 ? 'Arquivo guardado.' : `${ok} arquivos guardados.`);
+}
+
+// Imagem colocada dentro da folha da nota: mesma guarda em partes, marcada com naPagina.
+async function guardarNaPagina({ db, uid }, notaId, arq, nome) {
+  if (/^video\//.test(arq.type || '')) throw new Error('vídeo não entra');
+  const { blob, mini, w, h } = await comprimir(arq, 1200);
+  const b64 = (await lerDataUrl(blob)).split(',')[1], n = Math.ceil(b64.length / PARTE);
+  if (n > MAX_PARTES) throw new Error('imagem grande demais');
+  const ref = doc(collection(db, 'estudoPessoal', uid, 'arquivos'));
+  for (let p = 0; p < n; p++) await setDoc(doc(ref, 'partes', String(p)), { b64: b64.slice(p * PARTE, (p + 1) * PARTE) });
+  const nota = dados.notas.find((x) => x.id === notaId);
+  await setDoc(ref, { nome: limpa(String(nome || 'imagem').replace(/\.(heic|heif|png|webp|gif|svg|jpe?g)$/i, '') + '.jpg', 120), mime: 'image/jpeg', tamanho: blob.size, partes: n, nota: notaId, caderno: nota?.caderno || '', mini, naPagina: true, em: serverTimestamp() });
+  const url = URL.createObjectURL(blob); urlsPagina.set(ref.id, url);
+  return { id: ref.id, w, h, url };
 }
 
 async function montar(db, uid, a) {
@@ -202,7 +233,7 @@ export function ligarMeus(c, { db, user, toast, render }) {
   qa('[data-mm-nota]', (b) => b.onclick = () => ir('nota', b.dataset.mmNota));
   qa('[data-mm-novanota]', (b) => b.onclick = async () => {
     const cad = b.dataset.mmNovanota || '', irmas = notasDe(cad), ref = doc(col('notas'));
-    try { await setDoc(ref, { titulo: cad ? `Aula ${irmas.length + 1}` : '', texto: '', caderno: cad, ordem: Date.now(), em: serverTimestamp() }); ir('nota', ref.id); setTimeout(() => document.getElementById(cad ? 'mmTexto' : 'mmTitulo')?.focus(), 60); }
+    try { await setDoc(ref, { titulo: cad ? `Aula ${irmas.length + 1}` : '', texto: '', caderno: cad, ordem: Date.now(), em: serverTimestamp() }); ir('nota', ref.id); setTimeout(() => (cad ? editor?.focar() : document.getElementById('mmTitulo')?.focus()), 80); }
     catch (e) { toast('Não deu para criar a nota (' + (e.code || e.message) + ').'); }
   });
   q('[data-mm-novocad]')?.addEventListener('click', () => { const f = q('#mmNovoCad'); f.hidden = !f.hidden; if (!f.hidden) q('#mmCadNome').focus(); });
@@ -254,22 +285,47 @@ export function ligarMeus(c, { db, user, toast, render }) {
     try { await b.commit(); ir('inicio'); } catch (er) { toast('Não deu para apagar (' + (er.code || er.message) + ').'); }
   });
 
-  // nota: salva sozinha enquanto digita. O texto fica em `pendente` até gravar: sair da nota (voltar, outra aba) grava na hora.
+  // nota: salva sozinha enquanto edita. O que falta gravar fica em `pendente`: sair da nota (voltar, outra aba, fechar o app) grava na hora.
   const gravar = async () => {
     clearTimeout(timerSalvar); const p = pendente; pendente = null; if (!p) return;
-    try { await updateDoc(doc(col('notas'), p.id), { titulo: p.titulo, texto: p.texto, alt: serverTimestamp() }); salvando = 'salva'; }
+    const d = { titulo: p.titulo, alt: serverTimestamp() };
+    if (p.pagina) Object.assign(d, p.pagina());
+    const mostra = () => { const s = document.getElementById('mmSalvo'); if (s) s.textContent = salvando; };
+    if ((d.html || '').length > MAX_HTML || (d.camada || '').length > MAX_CAMADA) { salvando = 'página cheia: não salvou'; mostra(); return toast('Esta página ficou cheia demais e não foi salva. Apague um pouco ou continue em outra nota.'); }
+    try { await updateDoc(doc(col('notas'), p.id), d); salvando = 'salva'; }
     catch (e) { salvando = 'não salvou: ' + (e.code || e.message); toast('A nota não foi salva (' + (e.code || e.message) + ').'); }
-    const s = document.getElementById('mmSalvo'); if (s) s.textContent = salvando;
+    mostra();
   };
   gravarPendente = gravar;
   const agendar = () => {
-    const t = q('#mmTitulo'), x = q('#mmTexto'); if (!t || !x || ver.t !== 'nota') return;
-    pendente = { id: ver.id, titulo: limpa(t.value, 120), texto: x.value.slice(0, MAX_TEXTO) };
+    if (ver.t !== 'nota') return;
+    const t = q('#mmTitulo'), ed = editor && editor.id === ver.id ? editor : null;
+    pendente = { id: ver.id, titulo: t ? limpa(t.value, 120) : (pendente?.id === ver.id ? pendente.titulo : dados.notas.find((x) => x.id === ver.id)?.titulo || ''), pagina: ed ? () => ed.dados() : pendente?.id === ver.id ? pendente.pagina : null };
     salvando = 'salvando…'; const s = q('#mmSalvo'); if (s) s.textContent = salvando;
     clearTimeout(timerSalvar); timerSalvar = setTimeout(gravar, 900);
   };
-  q('#mmTitulo')?.addEventListener('input', agendar); q('#mmTexto')?.addEventListener('input', agendar);
-  q('#mmTitulo')?.addEventListener('blur', gravar); q('#mmTexto')?.addEventListener('blur', gravar);
+  agendarAtual = agendar;
+  limparSoltas = (ids) => ids.forEach((id) => apagarArquivo(db, uid, { id }).catch(() => {}));
+  q('#mmTitulo')?.addEventListener('input', agendar); q('#mmTitulo')?.addEventListener('blur', gravar);
+  // a folha: cria uma vez por nota e devolve o mesmo editor ao lugar a cada redesenho da aba
+  const lugar = q('#mmPagina'), aberta = lugar && dados.notas.find((x) => x.id === ver.id);
+  if (aberta) {
+    if (!editor || editor.id !== aberta.id) {
+      fecharEditor(); salvando = '';
+      editor = criarCaderno({
+        html: aberta.html, texto: aberta.texto, camada: aberta.camada, pag: aberta.pag, folhaPadrao: window.innerWidth < 700 ? 'cel' : 'a4', toast,
+        aoMudar: () => agendarAtual?.(),
+        imagens: {
+          guardar: (arq, nome) => guardarNaPagina(ctx, aberta.id, arq, nome),
+          mini: (id) => dados.arquivos.find((a) => a.id === id)?.mini || '',
+          url: async (id) => { if (!urlsPagina.has(id)) urlsPagina.set(id, await montar(db, uid, { id, mime: 'image/jpeg' })); return urlsPagina.get(id); },
+        },
+      });
+      editor.id = aberta.id;
+      editor.el.addEventListener('focusout', (e) => { if (!editor?.el.contains(e.relatedTarget) && pendente) gravarPendente?.(); });
+    }
+    lugar.replaceWith(editor.el);
+  } else fecharEditor();
   q('#mmNotaCad')?.addEventListener('change', async (e) => {
     const cad = e.target.value, b = writeBatch(db);
     b.update(doc(col('notas'), ver.id), { caderno: cad, ordem: Math.max(0, ...notasDe(cad).map((n) => n.ordem || 0)) + 1 });
@@ -278,8 +334,9 @@ export function ligarMeus(c, { db, user, toast, render }) {
   });
   q('[data-mm-notadel]')?.addEventListener('click', async (e) => {
     const id = e.currentTarget.dataset.mmNotadel, n = dados.notas.find((x) => x.id === id), anexos = dados.arquivos.filter((a) => a.nota === id);
-    if (!confirm(`Apagar a nota "${n?.titulo || 'sem título'}"${anexos.length ? ` e os ${anexos.length} arquivo(s) dela` : ''}? Não dá para desfazer.`)) return;
-    clearTimeout(timerSalvar); pendente = null;
+    const vis = anexos.filter((a) => !a.naPagina).length;
+    if (!confirm(`Apagar a nota "${n?.titulo || 'sem título'}"${vis ? ` e os ${vis} arquivo(s) dela` : ''}? Não dá para desfazer.`)) return;
+    clearTimeout(timerSalvar); pendente = null; fecharEditor(false);
     try { for (const a of anexos) await apagarArquivo(db, uid, a); await deleteDoc(doc(col('notas'), id)); ir(n?.caderno ? 'caderno' : 'inicio', n?.caderno || ''); }
     catch (er) { toast('Não deu para apagar (' + (er.code || er.message) + ').'); }
   });
