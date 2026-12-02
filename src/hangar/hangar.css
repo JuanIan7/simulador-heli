@@ -758,9 +758,10 @@ line.pb-gl.zero{stroke:var(--tinta3);stroke-dasharray:3 3}
 .cdn-cor-mini{width:25px;height:25px}
 .cdn-borracha{fill:rgba(255,255,255,.55);stroke:var(--cdn-tinta,#111);stroke-width:1;stroke-dasharray:3 2;pointer-events:none}
 .cdn[data-ferr="borracha"] .cdn-folha{cursor:cell}
-.cdn-menu-fig{max-width:min(calc(100vw - 32px),336px)}
-.cdn-fig{flex-direction:column;width:74px;min-height:70px;padding:6px 3px;font-size:11px;gap:3px;white-space:normal;line-height:1.15;text-align:center}
-.cdn-fig img{width:36px;height:36px;display:block}
+.cdn-grade-fig{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));align-content:start}
+.cdn-fig{flex-direction:column;min-height:84px;padding:8px 3px 6px;font-size:11.5px;gap:4px;white-space:normal;line-height:1.15;text-align:center;border-color:var(--linha)}
+.cdn-fig img{width:44px;height:44px;display:block;object-fit:contain}
+.cdn-fig-grupo{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta3)}
 @media(max-width:700px){.cdn-rot{display:none}}
 .cdn-area{overflow-x:auto;overflow-y:hidden;padding:4px 3px 12px;-webkit-overflow-scrolling:touch}
 .cdn-zoom{position:relative;margin:0 auto}

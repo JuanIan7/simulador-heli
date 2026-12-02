@@ -9,6 +9,7 @@
 // o Firebase Storage exige o plano pago. PDF até 10 MB; imagem é comprimida no aparelho antes de subir; vídeo não entra.
 import { doc, setDoc, updateDoc, deleteDoc, getDocs, collection, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { criarCaderno } from './caderno.js';
+import { FIGURAS_BOMBEIRO } from './figuras.js';
 import { ligarAppCheck } from './goaficha.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -339,7 +340,7 @@ export function ligarMeus(c, { db, user, toast, render }) {
     if (!editor || editor.id !== aberta.id) {
       fecharEditor(); salvando = '';
       editor = criarCaderno({
-        html: aberta.html, texto: aberta.texto, camada: aberta.camada, pag: aberta.pag, folhaPadrao: window.innerWidth < 700 ? 'cel' : 'a4', toast, pontuar: pontuador(db.app),
+        html: aberta.html, texto: aberta.texto, camada: aberta.camada, pag: aberta.pag, folhaPadrao: window.innerWidth < 700 ? 'cel' : 'a4', toast, pontuar: pontuador(db.app), figuras: FIGURAS_BOMBEIRO,
         aoMudar: () => agendarAtual?.(),
         imagens: {
           guardar: (arq, nome) => guardarNaPagina(ctx, aberta.id, arq, nome),

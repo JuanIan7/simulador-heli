@@ -15,7 +15,7 @@ const CORES = [['auto', 'Automática (preto no claro, branco no escuro)'], ['#D3
   ['#1A73E8', 'Azul'], ['#7B3FB0', 'Roxo'], ['#6B6B6B', 'Cinza'], ['#111111', 'Preto'], ['#FFFFFF', 'Branco']];
 const CLARAS = [['rgba(255,221,0,0.45)', 'Amarelo claro'], ['rgba(0,200,83,0.35)', 'Verde claro'], ['rgba(255,82,130,0.35)', 'Rosa claro'], ['rgba(41,182,246,0.38)', 'Azul claro']];
 const ESPESSURAS = [[1.5, 'Fina'], [3, 'Média'], [6, 'Grossa'], [10, 'Extra grossa']];
-const TRACOS = [['', 'Contínuo'], ['trac', 'Tracejado'], ['pont', 'Pontilhado']];
+const TRACOS = [['', 'Contínuo'], ['trac', 'Tracejado'], ['pont', 'Pontilhado'], ['corda', 'Corda']];
 const RAPIDAS = ['auto', '#D32F2F', '#1A73E8', '#1E8E3E', '#E8600A', '#F2B807'];
 // traço à mão: lápis (fino e claro), caneta (firme), pincel (largura que varia) e marca-texto (largo e transparente)
 const CANETAS = new Set(['lapis', 'caneta', 'pincel', 'marca']);
@@ -89,7 +89,7 @@ function lerCamada(json) {
     if (e.t === 'traco' && (o.p === 'lapis' || o.p === 'pincel')) e.p = o.p;
     if (e.p === 'pincel' && Array.isArray(o.ls)) e.ls = o.ls.slice(0, 2000).map((v) => Math.max(0, Math.min(100, Math.round(num(v, 60)))));
     if (e.t === 'marca' && o.mw) e.mw = Math.max(6, Math.min(40, num(o.mw, 16)));
-    if ((o.tr === 'trac' || o.tr === 'pont') && e.t !== 'marca' && e.t !== 'caixa' && e.t !== 'img' && e.t !== 'ico' && e.p !== 'pincel') e.tr = o.tr;
+    if ((o.tr === 'trac' || o.tr === 'pont' || o.tr === 'corda') && e.t !== 'marca' && e.t !== 'caixa' && e.t !== 'img' && e.t !== 'ico' && e.p !== 'pincel') e.tr = o.tr;
     if (e.t === 'caixa') e.html = limparHtml(String(o.html || '').slice(0, 20000));
     if (e.t === 'img') { if (!/^[\w-]{1,40}$/.test(o.arq || '')) return null; e.arq = o.arq; }
     if (e.t === 'ico') { if (typeof o.corpo !== 'string' || o.corpo.length > 30000 || !/^[\d.\s-]{3,60}$/.test(o.vb || '')) return null; e.corpo = o.corpo; e.vb = o.vb; }
@@ -164,7 +164,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
       ${FERR_MAO.map((k) => bt(`data-ferr="${k}" aria-pressed="false"`, `${ICONE[k]}<span class="cdn-rot">${NOME_MAO[k]}</span>`, ROTULO[k])).join('')}<span class="cdn-sep"></span>
       ${FERR_FORMA.map((k) => bt(`data-ferr="${k}" aria-pressed="false"`, ICONE[k], ROTULO[k])).join('')}
       <span class="cdn-sep"></span>
-      ${figuras.length ? bt('data-menu="figuras"', '🧩 Figuras ▾', 'Figuras prontas deste caderno') : ''}
+      ${figuras.length ? bt('data-menu="figuras"', '🧩 Figuras', 'Figuras prontas: procure pelo nome e toque para pôr na folha') : ''}
       <label class="cdn-bt" title="Colocar uma imagem do aparelho na folha">🖼 Imagem<input type="file" accept="image/*" hidden data-arq></label>
       ${bt('data-ac="buscar"', '🔎 Buscar', 'Buscar imagem pequena ou ícone na internet')}
     </div>
@@ -172,7 +172,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
       ${bt('data-menu="linha"', '<span class="cdn-am" data-am="cor"></span> Linha ▾', 'Cor da linha ou do contorno')}
       ${bt('data-menu="fundo"', '<span class="cdn-am" data-am="fundo"></span> Fundo ▾', 'Preenchimento: sem fundo ou com cor')}
       ${bt('data-menu="esp"', 'Espessura ▾', 'Espessura da linha')}
-      ${bt('data-menu="traco"', 'Traço ▾', 'Traço contínuo, tracejado ou pontilhado')}
+      ${bt('data-menu="traco"', 'Traço ▾', 'Traço contínuo, tracejado, pontilhado ou em forma de corda')}
       <span class="cdn-rapidas">${RAPIDAS.map((v) => { const n = CORES.find((c) => c[0] === v)[1]; return `<button type="button" class="cdn-cor cdn-cor-mini${v === 'auto' ? ' cdn-cor-auto' : ''}" data-cor="${v}" title="${esc(n)}" aria-label="Cor: ${esc(n)}"${v === 'auto' ? '' : ` style="background:${v}"`}></button>`; }).join('')}</span>
       <span class="cdn-sep"></span>
       ${bt('data-ac="frente" data-so-sel', ICONE.frente, 'Trazer para a frente')}${bt('data-ac="tras" data-so-sel', ICONE.tras, 'Mandar para trás')}
@@ -325,6 +325,9 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     const tr = e.tr === 'trac' ? ` stroke-dasharray="${f1(sw * 3)} ${f1(sw * 2.4)}"` : e.tr === 'pont' ? ` stroke-dasharray="0.1 ${f1(sw * 2.2)}"` : '';
     const vis = e.t === 'marca' ? geo(`fill="none" stroke="${c}" stroke-width="${e.mw || 16}" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"`)
       : e.p === 'pincel' ? `<path d="${contorno(e)}" fill="${c}" stroke="${c}" stroke-width="0.6" stroke-linejoin="round"/>`
+      // corda: faixa grossa na cor escolhida e, por dentro, gomos na cor do papel; acompanha qualquer linha, forma ou traço à mão
+      : e.tr === 'corda' ? geo(`fill="${fecha ? fd : 'none'}" stroke="${c}" stroke-width="${f1(sw * 2.2)}" stroke-linecap="round" stroke-linejoin="round"`)
+        + geo(`fill="none" stroke="var(--cdn-papel)" stroke-width="${f1(sw * 0.8)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${f1(sw * 1.3)} ${f1(sw * 2)}" pointer-events="none"`)
       : e.p === 'lapis' ? geo(`fill="none" stroke="${c}" stroke-width="${f1(Math.max(1, sw * 0.6))}" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"${tr}`)
       : geo(`fill="${fecha ? fd : 'none'}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${tr}`);
     return `${abre}${toque}${vis}${ponta}</g>`;
@@ -871,6 +874,38 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     dica(); document.body.appendChild(m); campo.focus();
   }
 
+  // ---------- figuras prontas do tema (quem monta o caderno passa a lista): janela com busca pelo nome ----------
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let janelaFig = null;
+  function abrirFiguras() {
+    fecharMenu(); janelaFig?.remove();
+    const m = document.createElement('div'); m.className = 'cdn-modal cdn-figuras'; janelaFig = m;
+    m.innerHTML = `<div class="cdn-modal-cx" role="dialog" aria-label="Figuras prontas">
+      <div class="cdn-modal-cab"><b>Figuras prontas</b><button type="button" class="mini" data-x>Fechar</button></div>
+      <div class="cdn-busca"><input type="search" maxlength="40" autocomplete="off" placeholder="Procure pelo nome: mosquetão, capacete, corda…" aria-label="Procurar figura pelo nome"></div>
+      <div class="cdn-grade cdn-grade-fig" aria-live="polite"></div></div>`;
+    const grade = m.querySelector('.cdn-grade'), campo = m.querySelector('input'), cor = tinta();
+    const quadroDe = (f) => (/^[\d.\s-]{3,60}$/.test(f.vb || '') ? f.vb : '0 0 48 48');
+    const cartao = (f) => `<button type="button" class="cdn-bt cdn-fig" data-i="${figuras.indexOf(f)}" title="${esc(f.nome)}"><img alt="" loading="lazy" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="${NS}" viewBox="${quadroDe(f)}" style="color:${cor}">${f.corpo}</svg>`)}"><span>${esc(f.nome)}</span></button>`;
+    const mostra = () => {
+      const termos = semAcento(campo.value).split(/\s+/).filter(Boolean);
+      const acha = figuras.filter((f) => { const onde = semAcento(`${f.nome} ${f.busca || ''} ${f.grupo || ''}`); return termos.every((t) => onde.includes(t)); });
+      if (!acha.length) { grade.innerHTML = '<p class="sub">Nenhuma figura com esse nome. Tente outra palavra, ou use Buscar para procurar na internet.</p>'; return; }
+      const grupos = termos.length ? [null] : [...new Set(acha.map((f) => f.grupo || ''))];
+      grade.innerHTML = grupos.map((g) => (g ? `<p class="cdn-fig-grupo">${esc(g)}</p>` : '') + acha.filter((f) => g === null || (f.grupo || '') === g).map(cartao).join('')).join('');
+    };
+    const fechar = () => { m.remove(); if (janelaFig === m) janelaFig = null; };
+    m.addEventListener('click', (ev) => {
+      if (ev.target === m || ev.target.closest('[data-x]')) return fechar();
+      const b = ev.target.closest('[data-i]'), f = b && figuras[+b.dataset.i]; if (!f) return;
+      const vb = quadroDe(f), [, , w, h] = vb.trim().split(/\s+/).map(Number), alt = Math.max(10, Math.min(400, +f.alt || 84));
+      fechar(); porNaFolha({ t: 'ico', corpo: String(f.corpo), vb, cor: estilo.cor }, ((w || 48) / (h || 48)) * alt, alt, 600);
+    });
+    campo.addEventListener('input', mostra);
+    m.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
+    document.body.appendChild(m); mostra(); if (window.innerWidth >= 700) campo.focus();
+  }
+
   // ---------- barra ----------
   function guia(k) {
     aba = k; $$('[data-guia]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.guia === k));
@@ -906,13 +941,8 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     alinhar: (b) => abrirMenu(b, [['justifyLeft', 'Esquerda'], ['justifyCenter', 'Centro'], ['justifyRight', 'Direita']].map(([c, n]) => ({ html: n, rot: 'Alinhar: ' + n, faz: () => cmd(c) })), 'cdn-menu-lista'),
     linha: (b) => abrirMenu(b, [['', 'Sem linha'], ...CORES].map((c) => amostra(c, (v) => aplicar('cor', v)))),
     fundo: (b) => abrirMenu(b, [['', 'Sem fundo (vazada)'], ...CLARAS, ...CORES].map((c) => amostra(c, (v) => aplicar('fundo', v)))),
-    traco: (b) => abrirMenu(b, TRACOS.map(([v, n]) => ({ html: `<svg class="cdn-tr-am" viewBox="0 0 40 8" aria-hidden="true"><path d="M2 4h36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"${v === 'trac' ? ' stroke-dasharray="7 5"' : v === 'pont' ? ' stroke-dasharray="0.1 5.500"' : ''}/></svg> ${n}`, rot: n, faz: () => aplicar('tr', v) })), 'cdn-menu-lista'),
-    // figuras prontas do tema deste caderno (quem monta o caderno passa a lista): entram na folha como os ícones da busca
-    figuras: (b) => abrirMenu(b, figuras.map((f) => {
-      const vb = /^[\d.\s-]{3,60}$/.test(f.vb || '') ? f.vb : '0 0 24 24', [, , w, h] = vb.trim().split(/\s+/).map(Number);
-      return { classe: 'cdn-bt cdn-fig', rot: f.nome, html: `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="${NS}" viewBox="${vb}" style="color:${tinta()}">${f.corpo}</svg>`)}"><span>${esc(f.nome)}</span>`,
-        faz: () => porNaFolha({ t: 'ico', corpo: String(f.corpo), vb, cor: estilo.cor }, ((w || 24) / (h || 24)) * 84, 84, 400) };
-    }), 'cdn-menu-fig'),
+    traco: (b) => abrirMenu(b, TRACOS.map(([v, n]) => ({ html: `<svg class="cdn-tr-am" viewBox="0 0 40 8" aria-hidden="true"><path d="M2 4h36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"${v === 'trac' ? ' stroke-dasharray="7 5"' : v === 'pont' ? ' stroke-dasharray="0.1 5.500"' : v === 'corda' ? ' stroke-width="6"' : ''}/>${v === 'corda' ? '<path d="M4 4h32" fill="none" stroke="var(--painel)" stroke-width="2.200" stroke-linecap="round" stroke-dasharray="3.500 5.400"/>' : ''}</svg> ${n}`, rot: n, faz: () => aplicar('tr', v) })), 'cdn-menu-lista'),
+    figuras: () => abrirFiguras(),
     esp: (b) => abrirMenu(b, ESPESSURAS.map(([v, n]) => ({ html: `<span class="cdn-esp-am" style="height:${v}px"></span> ${n}`, rot: n, faz: () => aplicar('esp', v) })), 'cdn-menu-lista'),
   };
   const ACOES = {
@@ -999,7 +1029,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     // antes de gravar pela última vez: o ditado para e o que ainda esperava a pontuação entra na folha
     assentar,
     destruir() {
-      assentar(); vivo = false; fecharMenu(); clearTimeout(tPend); clearTimeout(tSaida); ro?.disconnect(); cancelAnimationFrame(quadroRo);
+      assentar(); vivo = false; fecharMenu(); janelaFig?.remove(); clearTimeout(tPend); clearTimeout(tSaida); ro?.disconnect(); cancelAnimationFrame(quadroRo);
       document.removeEventListener('visibilitychange', aoEsconder);
       document.removeEventListener('keydown', aoTecla); document.removeEventListener('selectionchange', aoSelecao); window.removeEventListener('scroll', aoRolar);
       raiz.remove();
