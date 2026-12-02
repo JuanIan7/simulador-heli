@@ -22,6 +22,7 @@ import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from '../gastos/n
 import { calcular, caixaPix, alertaAcertos, ligarPix, digitandoPix } from '../gastos/contas.js';
 import { telaCompras, ligarCompras, digitandoCompras } from './compras.js';
 import { telaAnotacoes, ligarAnotacoes, digitandoAnotacoes } from './anotacoes.js';
+import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus } from './meus.js';
 import { telaProvas, ligarProvas, emProva, totalQuestoes } from './provas.js';
 import { telaContrato } from './contrato.js';
 import { telaFotos, ligarFotos } from './fotos.js';
@@ -50,6 +51,7 @@ const NOVIDADES = /*@NOVIDADES@*/;
 // Turma (20/11/2026): material novo só da turma + regra dos 3 dias. No Início aparece só o que chegou há até 3 dias;
 // depois o item fica apenas na aba Materiais, como os outros. (Fica no modelo, então sobrevive ao gerar.py.)
 const NOVIDADES_TURMA = [
+  { id: 'meus-2026-12-02', data: '2026-12-02', titulo: 'Meus materiais: o seu caderno de estudo, só seu', desc: 'Em Estudo › Meus materiais: crie notas e cadernos por assunto (Aula 1, Aula 2...), mude a ordem, junte notas soltas num caderno e guarde os seus PDFs e imagens. Ninguém da turma vê.', aba: 'meus' },
   { id: 'eacarfpl-2026-12-02', data: '2026-12-02', titulo: 'URGENTE: Guia de Plano de Voo no FPL BR, da EACAR', desc: 'Material novo da escola: o plano simplificado item a item (SISY ⇄ SBBI pela REH ECHO), o completo, erros comuns e treino com gabarito. Está no topo do Estudo, para estudar e revisar já.', aba: 'estudo', arq: 'eacarfpl' },
   { id: 'pesobal-2026-11-26', data: '2026-11-26', titulo: 'Peso e balanceamento do R22 e do Esquilo, com os dois gráficos', desc: 'Em Voo › Peso e balanceamento: escolha R22 Beta II, AS350 B2, B3 ou H125, digite a carga e veja a ficha calculada e os gráficos longitudinal e lateral, com a explicação de cada um. Em Voo › Apps de voo: o passo a passo do FPL BR, NexAtlas, Beyond EFB, Tool in the Cockpit e AeroMet.', aba: 'pesobal' },
   { id: 'planovoo-2026-11-25', data: '2026-11-25', titulo: 'Plano de voo: navegação pelos corredores de helicóptero de Curitiba', desc: 'Em Voo › Plano de voo: monte a rota pelas REH (AIC N 34/23), veja o navlog, os campos do plano como no FPL BR e a fonia de cada trecho, e treine a fonia.', aba: 'planovoo' },
@@ -101,14 +103,14 @@ const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTi
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2400); }
 const pdf = (k, rot) => ARQ[k] ? `<a class="pdf" href="${esc(ARQ[k])}" target="_blank" rel="noopener">📄 ${esc(rot)}</a>` : `<span class="sub">📄 ${esc(rot)}</span>`;
 
-const ABAS = [['inicio','Início'],['goa','Form do GOA'],['tempo','Tempo'],['conversoes','Conversões'],['checklists','Checklists'],['estudo','Estudo'],['provas','Provas'],['revisao','Revisão R22'],['treino','Treino'],['materiais','Materiais'],['contrato','Contrato'],['gastos','Gastos'],['compras','Compras'],['anotacoes','Anotações'],['fotos','Fotos e vídeos'],['fip','FIP'],['diario','Diário de voo'],['acessos','Acessos e rotas'],['duvidas','Dúvidas'],['tutoriais','Tutoriais'],['navegacao','Navegação visual'],['planovoo','Plano de voo'],['pesobal','Peso e balanceamento'],['apps','Apps de voo']];
+const ABAS = [['inicio','Início'],['goa','Form do GOA'],['tempo','Tempo'],['conversoes','Conversões'],['checklists','Checklists'],['estudo','Estudo'],['provas','Provas'],['revisao','Revisão R22'],['treino','Treino'],['materiais','Materiais'],['contrato','Contrato'],['gastos','Gastos'],['compras','Compras'],['anotacoes','Anotações'],['fotos','Fotos e vídeos'],['fip','FIP'],['diario','Diário de voo'],['acessos','Acessos e rotas'],['duvidas','Dúvidas'],['tutoriais','Tutoriais'],['navegacao','Navegação visual'],['planovoo','Plano de voo'],['pesobal','Peso e balanceamento'],['apps','Apps de voo'],['meus','Meus materiais']];
 // Importação de voos pelo link hangar.html#importar=<JSON em base64url> (o mesmo do Diário): abre a aba Diário já com a tela de conferência.
 // Fica guardado na sessão para sobreviver ao login (que recarrega a página).
 const lerImportar = () => { try { return sessionStorage.getItem('hangar-importar') || ''; } catch { return ''; } };
 let importarHash = /^#importar=/.test(location.hash) ? location.hash : lerImportar();
 if (importarHash) { try { sessionStorage.setItem('hangar-importar', importarHash); history.replaceState(null, '', location.pathname + location.search + '#diario'); } catch {} }
 // Abas em dois níveis: 5 assuntos, cada um com suas abas (as 18 abas continuam as mesmas)
-const GRUPOS = [['Hoje', ['inicio','goa','tempo','conversoes']], ['Voo', ['diario','navegacao','planovoo','pesobal','apps','checklists','fip','treino']], ['Estudo', ['estudo','provas','revisao','materiais']], ['Turma', ['contrato','gastos','compras','acessos','tutoriais']], ['Pessoal', ['anotacoes','fotos']]];
+const GRUPOS = [['Hoje', ['inicio','goa','tempo','conversoes']], ['Voo', ['diario','navegacao','planovoo','pesobal','apps','checklists','fip','treino']], ['Estudo', ['estudo','meus','provas','revisao','materiais']], ['Turma', ['contrato','gastos','compras','acessos','tutoriais']], ['Pessoal', ['anotacoes','fotos']]];
 const NOME_ABA = Object.fromEntries(ABAS);
 // Dúvidas não pertence a nenhum assunto: tem botão próprio ao lado de Pessoal (grupo -1)
 const grupoDe = (k) => k === 'duvidas' ? -1 : Math.max(0, GRUPOS.findIndex((g) => g[1].includes(k)));
@@ -241,6 +243,8 @@ function abrir() {
     (e) => { errDuvidas = e.code === 'permission-denied' ? 'A aba Dúvidas está sendo ativada no banco. Volte daqui a pouco.' : 'Não deu para ler as dúvidas (' + (e.code || e.message) + ').'; if (aba === 'duvidas') render(); }));
   parar.push(onSnapshot(collection(db, 'faq'), (s) => { faqDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => {}));
   parar.push(onSnapshot(query(collection(db, 'duvidas'), where('status', '==', 'aguardando')), (s) => { pendDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => { pendDuvidas = null; }));
+  // Meus materiais: só os do próprio usuário (cadernos, notas e arquivos)
+  parar.push(...ouvirMeus({ db, uid: user.uid, aoMudar: () => { if (aba === 'meus' && !digitandoMeus()) render(); } }));
   parar.push(onSnapshot(collection(db, 'anotacoes'), (s) => {
     anotacoes = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.em?.seconds || 9e9) - (a.em?.seconds || 9e9)); errAnotacoes = '';
     if (aba === 'anotacoes' && !digitandoAnotacoes()) render();
@@ -364,7 +368,7 @@ inicio(){
       <p class="sub">Comandos, aerodinâmica, limites e emergências do R22, tráfego e fonia; depois, o Esquilo. Marque cada item ao terminar.</p>
       <div class="linha-acao"><button class="pri" data-ir="estudo">Abrir o cronograma</button><button data-ir="revisao">Revisão R22</button></div></div>
     <div class="caixa"><div class="rotulo">Atalhos</div><div class="linha-acao">
-      <button class="pri" data-ir="diario">📒 Lançar voo</button><button data-ir="fip">🎯 FIP do curso</button><button data-ir="tempo">🌤️ Tempo</button><button data-ir="gastos">💸 Lançar gasto</button><button data-ir="compras">🛒 Lista de compras${compras.filter((x) => !x.feito).length ? ` (${compras.filter((x) => !x.feito).length})` : ''}</button><button data-ir="provas">✍️ Provas (${totalQuestoes()} questões)</button><button data-ir="anotacoes">📝 Anotações${anotacoes.filter((x) => !x.feito).length ? ` (${anotacoes.filter((x) => !x.feito).length})` : ''}</button><button data-ir="fotos">📸 Fotos e vídeos</button><button data-ir="duvidas">❓ Tirar dúvida</button><button data-ir="tutoriais">🎬 Tutoriais</button><button data-ir="navegacao">🧭 Navegação visual</button><button data-ir="planovoo">🗺️ Plano de voo</button><button data-ir="pesobal">⚖️ Peso e balanceamento</button><button data-ir="apps">📱 Apps de voo</button><button data-ir="treino">🎧 Fonia e METAR</button><button data-ir="materiais">📄 Materiais</button><a class="btn" href="${SIMULADOR}" target="_blank" rel="noopener">🚁 Simulador</a></div></div>
+      <button class="pri" data-ir="diario">📒 Lançar voo</button><button data-ir="fip">🎯 FIP do curso</button><button data-ir="tempo">🌤️ Tempo</button><button data-ir="gastos">💸 Lançar gasto</button><button data-ir="compras">🛒 Lista de compras${compras.filter((x) => !x.feito).length ? ` (${compras.filter((x) => !x.feito).length})` : ''}</button><button data-ir="provas">✍️ Provas (${totalQuestoes()} questões)</button><button data-ir="meus">📚 Meus materiais</button><button data-ir="anotacoes">📝 Anotações${anotacoes.filter((x) => !x.feito).length ? ` (${anotacoes.filter((x) => !x.feito).length})` : ''}</button><button data-ir="fotos">📸 Fotos e vídeos</button><button data-ir="duvidas">❓ Tirar dúvida</button><button data-ir="tutoriais">🎬 Tutoriais</button><button data-ir="navegacao">🧭 Navegação visual</button><button data-ir="planovoo">🗺️ Plano de voo</button><button data-ir="pesobal">⚖️ Peso e balanceamento</button><button data-ir="apps">📱 Apps de voo</button><button data-ir="treino">🎧 Fonia e METAR</button><button data-ir="materiais">📄 Materiais</button><a class="btn" href="${SIMULADOR}" target="_blank" rel="noopener">🚁 Simulador</a></div></div>
   </div>
   <div class="grade">
     <div class="caixa"><div class="rotulo">A turma</div>
@@ -382,6 +386,7 @@ tempo(){ return telaTempo(); },
 conversoes(){ return `<div class="cab"><h2>Conversões e calculadoras</h2></div><div id="cvSlot"></div>`; },
 compras(){ return telaCompras(compras, errCompras); },
 anotacoes(){ return telaAnotacoes(anotacoes, errAnotacoes); },
+meus(){ return telaMeus(); },
 duvidas(){ return telaDuvidas(estDuvidas()); },
 tutoriais(){ return telaTutoriais(); },
 navegacao(){ return telaNavegacao(); },
@@ -501,6 +506,7 @@ const LIGAR = {
       if (novo && /^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) setDoc(doc(db, 'diario', user.uid, 'goa', d.data), { enviado: true, em: serverTimestamp() }, { merge: true }).catch(() => {}); // voo lançado = dia do GOA marcado como preenchido
       return id; },
     render: () => { if (aba === 'goa') render(); } }); },
+  meus(c){ ligarMeus(c, { db, user: () => user, toast, render: () => { if (aba === 'meus') render(); } }); },
   anotacoes(c){ ligarAnotacoes(c, { db, user: () => user, membro: () => membro, anotacoes: () => anotacoes, toast, render: () => { if (aba === 'anotacoes') render(); } }); },
   conversoes(c){ montarConversor(c.querySelector('#cvSlot')); },
   navegacao(c){ ligarNavegacao(c, { toast }); },
