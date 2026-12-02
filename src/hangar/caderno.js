@@ -5,7 +5,7 @@
 // O texto fica em `html` (limpo por lista de permissão), a camada em `camada` (JSON) e as opções da folha em `pag` (JSON).
 
 const NS = 'http://www.w3.org/2000/svg';
-const CM = 37.795, LINHA = 30, ALT_MAX = 40000;
+const CM = 37.795, LINHA = 30, ALT_MAX = 40000, RG = 26; // RG = largura da régua
 const FOLHAS = { a4: { w: 794, h: 1110, ml: 76, mr: 38, nome: 'A4' }, cel: { w: 380, h: 660, ml: 16, mr: 14, nome: 'Estreita' } };
 const FUNDOS = { pautada: 'Pautada', quadriculada: 'Quadriculada', pontilhada: 'Pontilhada', lisa: 'Lisa' };
 const TAMS = [12, 14, 17, 20, 24, 30, 38, 48];
@@ -111,8 +111,8 @@ const ROTULO = { cursor: 'Escrever e selecionar', caneta: 'Caneta (traço à mã
 
 export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '', folhaPadrao = 'a4', aoMudar = () => {}, imagens = null, toast = () => {} } = {}) {
   // ---------- estado ----------
-  const pg = { fundo: 'pautada', regua: false, folha: FOLHAS[folhaPadrao] ? folhaPadrao : 'a4', alt: 0 };
-  try { const p = JSON.parse(pag || '{}'); if (p && typeof p === 'object') { if (FUNDOS[p.fundo]) pg.fundo = p.fundo; pg.regua = !!p.regua; if (FOLHAS[p.folha]) pg.folha = p.folha; pg.alt = Math.min(ALT_MAX, Math.max(0, +p.alt || 0)); } } catch {}
+  const pg = { fundo: 'pautada', regua: false, folha: FOLHAS[folhaPadrao] ? folhaPadrao : 'a4', alt: 0, rh: 0, rv: 0 }; // rh, rv = onde estão a régua horizontal e a vertical
+  try { const p = JSON.parse(pag || '{}'); if (p && typeof p === 'object') { if (FUNDOS[p.fundo]) pg.fundo = p.fundo; pg.regua = !!p.regua; if (FOLHAS[p.folha]) pg.folha = p.folha; pg.alt = Math.min(ALT_MAX, Math.max(0, +p.alt || 0)); pg.rh = Math.min(ALT_MAX, Math.max(0, +p.rh || 0)); pg.rv = Math.min(800, Math.max(0, +p.rv || 0)); } } catch {}
   let els = lerCamada(camada);
   let selId = null, ferr = 'cursor', aba = 'texto', zoom = 'auto', s = 1, menu = null, faixa = null, ultimo = 't', tintaFixa = '';
   let hist = [], futuro = [];
@@ -130,6 +130,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
       <button type="button" class="cdn-guia" data-guia="desenho" aria-pressed="false">Desenho</button>
       <button type="button" class="cdn-guia" data-guia="pagina" aria-pressed="false">Página</button>
       <span class="cdn-esp"></span>
+      <button type="button" class="cdn-bt cdn-voz" data-ac="ditar" aria-pressed="false" title="Ditar: toque, fale e toque de novo para parar" aria-label="Ditar por voz">🎤 <span>Ditar</span></button>
       ${bt('data-ac="desfazer"', ICONE.desfaz, 'Desfazer')}${bt('data-ac="refazer"', ICONE.refaz, 'Refazer')}
     </div>
     <div class="cdn-fila" data-fila="texto">
@@ -161,7 +162,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     <div class="cdn-fila" data-fila="pagina" hidden>
       ${Object.entries(FUNDOS).map(([k, n]) => bt(`data-fundo="${k}"`, n, 'Folha ' + n.toLowerCase())).join('')}
       <span class="cdn-sep"></span>
-      ${bt('data-ac="regua"', '📏 Régua', 'Mostrar a régua em centímetros; com ela ligada as linhas travam de 15 em 15 graus e aparece a medida')}
+      ${bt('data-ac="regua"', '📏 Régua', 'Régua em centímetros. Arraste a horizontal para cima ou para baixo e a vertical para os lados; o que você mover encosta nela. Com ela ligada, as linhas travam de 15 em 15 graus e aparece a medida. Toque de novo para tirar')}
       <span class="cdn-sep"></span>
       ${Object.entries(FOLHAS).map(([k, f]) => bt(`data-folha="${k}"`, f.nome, k === 'a4' ? 'Folha A4 (21 cm de largura)' : 'Folha estreita, boa para o celular (10 cm)')).join('')}
       <span class="cdn-sep"></span>
@@ -170,6 +171,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
       ${bt('data-ac="imprimir"', '🖨 Imprimir', 'Imprimir ou salvar esta folha em PDF')}
     </div>
     <p class="cdn-dica sub" hidden></p>
+    <p class="cdn-ouvindo" hidden aria-live="polite"></p>
   </div>
   <div class="cdn-area"><div class="cdn-zoom"><div class="cdn-folha">
     <div class="cdn-texto" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota" spellcheck="true"></div>
@@ -216,14 +218,35 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     desenharReguas();
   }
   let altReguas = -1;
+  function posReguas() {
+    const h = reguas.querySelector('[data-rg="h"]'), v = reguas.querySelector('[data-rg="v"]'); if (!h || !v) return;
+    pg.rh = Math.max(0, Math.min(folha.offsetHeight - RG, pg.rh)); pg.rv = Math.max(0, Math.min(F().w - RG, pg.rv));
+    h.style.top = f1(pg.rh) + 'px'; v.style.left = f1(pg.rv) + 'px';
+  }
   function desenharReguas() {
     if (!pg.regua) { reguas.innerHTML = ''; altReguas = -1; return; }
-    const W = F().w, H = folha.offsetHeight; if (H === altReguas && reguas.dataset.w === String(W)) return;
-    altReguas = H; reguas.dataset.w = String(W);
-    const traco = (n, vert) => { let d = '', t = ''; for (let mm = 0; mm * CM / 10 <= n; mm++) { const p = f1(mm * CM / 10), c = mm % 10 === 0 ? 12 : mm % 5 === 0 ? 8 : 4.5; d += vert ? `M0 ${p}h${c}` : `M${p} 0v${c}`; if (mm % 10 === 0 && mm) t += vert ? `<text x="20" y="${p + 3}" text-anchor="end">${mm / 10}</text>` : `<text x="${p + 2.5}" y="20">${mm / 10}</text>`; } return `<path d="${d}"/>${t}`; };
-    reguas.innerHTML = `<svg class="cdn-regua cdn-regua-h" xmlns="${NS}" width="${W}" height="24" viewBox="0 0 ${W} 24">${traco(W, false)}</svg>
-      <svg class="cdn-regua cdn-regua-v" xmlns="${NS}" width="24" height="${H}" viewBox="0 0 24 ${H}">${traco(H, true)}</svg><span class="cdn-regua-cm">cm</span>`;
+    const W = F().w, H = folha.offsetHeight;
+    if (H !== altReguas || reguas.dataset.w !== String(W)) {
+      altReguas = H; reguas.dataset.w = String(W);
+      // marcas nas duas bordas (dá para encostar e medir de um lado ou do outro) e os centímetros no meio; o zero é a borda da folha
+      const traco = (n, vert) => { let d = '', t = ''; for (let mm = 0; mm * CM / 10 <= n; mm++) { const p = f1(mm * CM / 10), c = mm % 10 === 0 ? 8 : mm % 5 === 0 ? 6 : 3.5; d += vert ? `M0 ${p}h${c}M${RG} ${p}h${-c}` : `M${p} 0v${c}M${p} ${RG}v${-c}`; if (mm % 10 === 0 && mm) t += vert ? `<text x="${RG / 2}" y="${p + 3}" text-anchor="middle">${mm / 10}</text>` : `<text x="${p}" y="${RG / 2 + 3}" text-anchor="middle">${mm / 10}</text>`; } return `<path d="${d}"/>${t}`; };
+      reguas.innerHTML = `<svg class="cdn-regua cdn-regua-h" data-rg="h" xmlns="${NS}" width="${W}" height="${RG}" viewBox="0 0 ${W} ${RG}"><title>Régua: arraste para cima ou para baixo</title>${traco(W, false)}</svg>
+        <svg class="cdn-regua cdn-regua-v" data-rg="v" xmlns="${NS}" width="${RG}" height="${H}" viewBox="0 0 ${RG} ${H}"><title>Régua: arraste para os lados</title>${traco(H, true)}</svg>`;
+    }
+    posReguas();
   }
+  // a régua fica onde for solta; perto de uma linha da pauta (ou do quadriculado) ela gruda
+  function moverRegua(ev, qual) {
+    const p0 = pt(ev), o = qual === 'h' ? pg.rh : pg.rv; let mexeu = false;
+    ouvir((m) => {
+      const p = pt(m); let v = o + (qual === 'h' ? p.y - p0.y : p.x - p0.x);
+      const passo = qual === 'h' ? LINHA : 15, g = Math.round(v / passo) * passo; if (Math.abs(g - v) < 4) v = g;
+      if (qual === 'h') pg.rh = v; else pg.rv = v;
+      mexeu = true; posReguas();
+    }, () => { if (mexeu) mudou(ultimo); });
+  }
+  // encostar na régua: as duas bordas da horizontal (para a altura) e as duas da vertical (para os lados)
+  const naRegua = (v, qual) => { if (!pg.regua) return v; const a = qual === 'h' ? pg.rh : pg.rv, m = 7 / s; return Math.abs(v - a) < m ? a : Math.abs(v - a - RG) < m ? a + RG : v; };
   let quadroRo = 0; // no quadro seguinte, para o observador não se chamar em laço
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cancelAnimationFrame(quadroRo); quadroRo = requestAnimationFrame(escala); }) : null;
   ro?.observe(area); ro?.observe(folha);
@@ -388,6 +411,11 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
       if (!mexeu) { if (Math.hypot(dx, dy) * s < 3) return; mexeu = true; marcar(); }
       if (modo === 'mover') {
         e.x = Math.max(20 - ob.w - (ob.x - o.x), Math.min(W - 20 - (ob.x - o.x), o.x + dx)); e.y = Math.max(-(ob.y - o.y), o.y + dy);
+        if (pg.regua) {
+          const bx = ob.x + (e.x - o.x), by = ob.y + (e.y - o.y);
+          let ny = naRegua(by + ob.h, 'h'); if (ny !== by + ob.h) e.y += ny - (by + ob.h); else e.y += naRegua(by, 'h') - by;
+          let nx = naRegua(bx + ob.w, 'v'); if (nx !== bx + ob.w) e.x += nx - (bx + ob.w); else e.x += naRegua(bx, 'v') - bx;
+        }
         if (no) no.setAttribute('transform', `translate(${f1(e.x - o.x)} ${f1(e.y - o.y)})`); else divCaixa(e);
       } else {
         if (modo === 'p1') { const q = encaixa({ x: o.x + o.w, y: o.y + o.h }, p, m.shiftKey); e.x = q.x; e.y = q.y; e.w = o.x + o.w - q.x; e.h = o.y + o.h - q.y; }
@@ -408,6 +436,8 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
   }
   function desenhar(ev) {
     const p0 = pt(ev), f = F();
+    const presoY = naRegua(p0.y, 'h') !== p0.y, presoX = !presoY && naRegua(p0.x, 'v') !== p0.x;
+    p0.y = naRegua(p0.y, 'h'); p0.x = naRegua(p0.x, 'v');
     if (ferr === 'caixa') {
       marcar();
       const e = { id: novoId(), t: 'caixa', x: Math.min(p0.x, f.w - 130), y: p0.y, w: Math.max(120, Math.min(240, f.w - p0.x - 12)), h: 34, cor: '', fundo: '', esp: 3, html: '' };
@@ -421,6 +451,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     const previa = () => { g.innerHTML = mao ? svgDe({ ...e, id: 'previa', pts: bruto, x: 0, y: 0, w: 1000, h: 1000 }) : svgDe({ ...e, id: 'previa' }); };
     ouvir((m) => {
       const p = pt(m);
+      if (mao && presoY) p.y = p0.y; else if (mao && presoX) p.x = p0.x;
       if (mao) { const n = bruto.length; if (Math.hypot(p.x - bruto[n - 2], p.y - bruto[n - 1]) < 2) return; bruto.push(f1(p.x), f1(p.y)); }
       else if (linear(e)) { const q = encaixa(p0, p, m.shiftKey); e.w = q.x - p0.x; e.h = q.y - p0.y; }
       else { let w = p.x - p0.x, h = p.y - p0.y; if (m.shiftKey) { const l = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * l; h = Math.sign(h || 1) * l; } e.x = Math.min(p0.x, p0.x + w); e.y = Math.min(p0.y, p0.y + h); e.w = Math.abs(w); e.h = Math.abs(h); }
@@ -446,6 +477,8 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
   }
   folha.addEventListener('pointerdown', (ev) => {
     if (ev.button > 0) return;
+    const rg = (ev.target.closest ? ev.target : ev.target.parentElement)?.closest('[data-rg]');
+    if (rg) { ev.preventDefault(); moverRegua(ev, rg.dataset.rg); return; }
     if (ferr !== 'cursor') { ev.preventDefault(); desenhar(ev); return; }
     const t = ev.target.closest ? ev.target : ev.target.parentElement;
     const alca = t?.closest('[data-alca]');
@@ -538,6 +571,68 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     if (e && !d.textContent.trim() && !e.cor && !e.fundo) setTimeout(() => { if (document.activeElement === d || !el(e.id)) return; els = els.filter((x) => x !== e); if (selId === e.id) selId = null; pintarTudo(); quadro(); props(); mudou(); }, 150);
   });
   texto.addEventListener('focus', () => { const e = el(selId); if (e) selecionar(null); });
+
+  // ---------- ditado por voz ----------
+  // Toque em Ditar, fale, toque de novo para parar. O texto entra onde o cursor estava (na folha ou numa caixa de texto).
+  const Fala = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const btVoz = $('[data-ac="ditar"]'), ouvindo = $('.cdn-ouvindo');
+  let rec = null, ditando = false, jaOuviu = false, inicioRec = 0, quedas = 0;
+  const FALADO = [[/\s*\bponto de interroga[cç][aã]o\b/gi, '?'], [/\s*\bponto de exclama[cç][aã]o\b/gi, '!'], [/\s*\bponto e v[ií]rgula\b/gi, ';'], [/\s*\bdois pontos\b/gi, ':'],
+    [/\s*\bponto final\b/gi, '.'], [/\s*\bv[ií]rgula\b/gi, ','], [/\s*\b(nova linha|pr[oó]xima linha|novo par[aá]grafo)\b\s*/gi, '\n']];
+  function escreverFala(dito) {
+    let t = String(dito || '').trim(); if (!t) return;
+    for (const [re, por] of FALADO) t = t.replace(re, por);
+    const ed = retomar(), sl = document.getSelection(), r = sl.getRangeAt(0);
+    // o que já está escrito na linha, antes do cursor, decide o espaço e a letra maiúscula
+    let bloco = r.startContainer; while (bloco && bloco !== ed && bloco.parentNode !== ed) bloco = bloco.parentNode;
+    const pre = document.createRange(); pre.selectNodeContents(bloco && bloco !== ed && bloco.nodeType === 1 ? bloco : ed); pre.setEnd(r.startContainer, r.startOffset);
+    const antes = pre.toString().replace(/\u200B/g, '');
+    if (!antes.trim() || /[.!?]\s*$/.test(antes)) t = t.replace(/^[a-zà-ú]/, (c) => c.toUpperCase());
+    t = t.replace(/([.!?]\s+|\n)([a-zà-ú])/g, (m, a, c) => a + c.toUpperCase());
+    if (antes && !/\s$/.test(antes) && !/^[,.;:!?\n]/.test(t)) t = ' ' + t;
+    t.split('\n').forEach((parte, i) => { if (i) document.execCommand('insertParagraph'); if (parte) document.execCommand('insertText', false, parte); });
+    mudou('t');
+  }
+  function pararDitado(aviso) {
+    ditando = false; const r = rec; rec = null; try { r?.stop(); } catch {}
+    btVoz.setAttribute('aria-pressed', 'false'); btVoz.lastElementChild.textContent = 'Ditar'; ouvindo.hidden = true; ouvindo.textContent = '';
+    if (aviso) toast(aviso);
+  }
+  function ligarRec() {
+    const r = new Fala(); rec = r; inicioRec = Date.now();
+    r.lang = 'pt-BR'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = !/Android/i.test(navigator.userAgent); // no Android o modo contínuo repete as frases
+    r.onstart = () => { jaOuviu = true; };
+    r.onresult = (e) => {
+      if (rec !== r) return; quedas = 0; let prov = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) escreverFala(x[0].transcript); else prov += x[0].transcript; }
+      ouvindo.textContent = '🎤 Ouvindo… ' + prov;
+    };
+    r.onerror = (e) => {
+      if (rec !== r) return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') pararDitado(jaOuviu ? 'O ditado parou. Toque em Ditar para continuar.' : 'O microfone está bloqueado para este site. Libere nas permissões do navegador e toque em Ditar de novo.');
+      else if (e.error === 'audio-capture') pararDitado('Não achei microfone neste aparelho.');
+      else if (e.error === 'network') pararDitado('O ditado precisa de internet e não conseguiu conectar.');
+    };
+    // o navegador encerra sozinho depois de um silêncio: continua ouvindo até tocar no botão de novo
+    r.onend = () => {
+      if (!ditando || rec !== r) return;
+      quedas = Date.now() - inicioRec < 500 ? quedas + 1 : 0;
+      if (quedas >= 3) return pararDitado('O ditado parou. Toque em Ditar para continuar.');
+      try { ligarRec(); } catch { pararDitado('O ditado parou. Toque em Ditar para continuar.'); }
+    };
+    r.start();
+  }
+  function ditar() {
+    if (ditando) return pararDitado();
+    if (!Fala) return toast('Este navegador não tem ditado por voz. Use o Chrome ou o Safari; no celular, o microfone do teclado também serve.');
+    retomar(); // o cursor volta para onde estava (ou vai para o fim do texto)
+    ditando = true; quedas = 0; jaOuviu = false;
+    try { ligarRec(); } catch (er) { return pararDitado('Não deu para ligar o ditado (' + er.message + ').'); }
+    btVoz.setAttribute('aria-pressed', 'true'); btVoz.lastElementChild.textContent = 'Parar'; ouvindo.hidden = false;
+    ouvindo.textContent = '🎤 Ouvindo… fale agora. Diga "vírgula", "ponto final" ou "nova linha". Toque em Parar para encerrar.';
+  }
+  const aoEsconder = () => { if (document.visibilityState === 'hidden' && ditando) pararDitado(); };
+  document.addEventListener('visibilitychange', aoEsconder);
 
   // ---------- imagens ----------
   function ondeVejo() { const r = folha.getBoundingClientRect(), b = barra.getBoundingClientRect(); return Math.max(LINHA, Math.round(Math.max(0, b.bottom - r.top) / s / LINHA) * LINHA + LINHA); }
@@ -672,7 +767,16 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
   };
   const ACOES = {
     desfazer, refazer, menor: () => tamanho(-1), maior: () => tamanho(1), buscar, duplicar, apagar: apagarSel, frente: () => ordem(true), tras: () => ordem(false), imprimir,
-    regua: () => { pg.regua = !pg.regua; pagina(); quadro(); mudou(); },
+    regua: () => {
+      pg.regua = !pg.regua;
+      if (pg.regua) { // se a régua horizontal ficou fora da tela, ela volta para o alto do que está à vista
+        const r = folha.getBoundingClientRect(), topo = Math.max(0, barra.getBoundingClientRect().bottom - r.top) / s, baixo = (window.innerHeight - r.top) / s;
+        if (pg.rh < topo || pg.rh > baixo - RG) pg.rh = Math.ceil(topo / LINHA) * LINHA;
+        toast('Régua ligada: arraste a horizontal para cima ou para baixo e a vertical para os lados. Para tirar, toque em Régua de novo.');
+      }
+      pagina(); quadro(); mudou(ultimo);
+    },
+    ditar,
     zmenos: () => { zoom = Math.max(0.3, Math.round((s - 0.1) * 10) / 10); escala(); }, zmais: () => { zoom = Math.min(2.5, Math.round((s + 0.1) * 10) / 10); escala(); }, zauto: () => { zoom = 'auto'; escala(); },
   };
   const segura = (ev) => { if (ev.target.closest('button')) ev.preventDefault(); }; // tocar num botão não tira o cursor do texto
@@ -742,7 +846,8 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     // imagens tiradas da folha nesta sessão e que não voltaram (o dono da nota apaga do banco ao fechar)
     imagensSoltas: () => [...removidas].filter((id) => !els.some((e) => e.arq === id)),
     destruir() {
-      vivo = false; fecharMenu(); ro?.disconnect(); cancelAnimationFrame(quadroRo);
+      vivo = false; fecharMenu(); pararDitado(); ro?.disconnect(); cancelAnimationFrame(quadroRo);
+      document.removeEventListener('visibilitychange', aoEsconder);
       document.removeEventListener('keydown', aoTecla); document.removeEventListener('selectionchange', aoSelecao); window.removeEventListener('scroll', aoRolar);
       raiz.remove();
     },
