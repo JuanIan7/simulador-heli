@@ -9,6 +9,7 @@
 // o Firebase Storage exige o plano pago. PDF até 10 MB; imagem é comprimida no aparelho antes de subir; vídeo não entra.
 import { doc, setDoc, updateDoc, deleteDoc, getDocs, collection, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { criarCaderno } from './caderno.js';
+import { ligarAppCheck } from './goaficha.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const limpa = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -26,6 +27,7 @@ let editor = null, agendarAtual = null, limparSoltas = null;
 const urlsPagina = new Map(); // imagens da folha já montadas (id → endereço local)
 function fecharEditor(gravar = true) {
   if (!editor) return;
+  editor.assentar();
   if (gravar && pendente) gravarPendente?.();
   if (gravar) limparSoltas?.(editor.imagensSoltas());
   editor.destruir(); editor = null;
@@ -33,7 +35,31 @@ function fecharEditor(gravar = true) {
 }
 
 // fechar o app ou trocar de aplicativo no celular também grava o que estava pendente
-if (typeof window !== 'undefined') { const sai = () => { if (pendente) gravarPendente?.(); }; window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sai(); }); }
+if (typeof window !== 'undefined') { const sai = () => { editor?.assentar(); if (pendente) gravarPendente?.(); }; window.addEventListener('pagehide', sai); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sai(); }); }
+// Pontuação do ditado: o reconhecedor de voz do navegador entrega só as palavras. O Gemini do site (o mesmo das Dúvidas,
+// Firebase AI Logic) devolve o trecho com vírgulas, pontos e interrogações. O caderno confere que as palavras voltaram iguais.
+const SIS_PONTUAR = `Você pontua ditado em português do Brasil. Você recebe ANTES (o que já está escrito antes do cursor, só para contexto) e FALA (texto reconhecido por voz, sem pontuação).
+Na FALA, o sinal | marca uma pausa de quem falou e o sinal ¶ marca uma quebra de linha pedida por quem falou.
+Devolva somente a FALA pontuada, sem aspas e sem comentário:
+- ponha vírgula, ponto, dois-pontos, interrogação e exclamação onde a frase pede; a pausa (|) é pista de vírgula ou de ponto, mas não é obrigatória;
+- pergunta leva interrogação, mesmo sem palavra interrogativa, quando a construção for de pergunta;
+- maiúscula no começo de frase, em nome próprio e em sigla;
+- não troque, não acrescente, não retire e não corrija nenhuma palavra; não passe número por extenso para algarismo nem o contrário;
+- mantenha a pontuação que já vier e mantenha cada ¶ no mesmo lugar; não devolva o sinal |;
+- se a FALA terminar no meio de uma frase, não ponha ponto no fim;
+- se ANTES não termina com ponto, interrogação ou exclamação, a FALA continua a mesma frase e começa com minúscula, salvo nome próprio.`;
+let iaPontuar = null;
+const modeloPontuar = (app) => iaPontuar ||= (async () => {
+  await ligarAppCheck(app);
+  const { getAI, getGenerativeModel, GoogleAIBackend } = await import('firebase/ai');
+  return getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), { model: 'gemini-3.5-flash-lite', systemInstruction: SIS_PONTUAR, generationConfig: { temperature: 0 } }, { timeout: 6000 });
+})().catch((e) => { iaPontuar = null; throw e; });
+function pontuador(app) {
+  const f = async (fala, antes) => (await (await modeloPontuar(app)).generateContent(`ANTES: ${antes || '(nada)'}\nFALA: ${fala}`)).response.text();
+  f.aquecer = () => { modeloPontuar(app).catch(() => {}); };
+  return f;
+}
+
 export const digitandoMeus = () => {
   const a = document.activeElement;
   if (document.querySelector('.cdn-modal') || editor?.ocupado()) return true;
@@ -225,7 +251,7 @@ export function ligarMeus(c, { db, user, toast, render }) {
   const uid = user()?.uid; if (!uid) return;
   const ctx = { db, uid, toast, render };
   const col = (k) => collection(db, 'estudoPessoal', uid, k);
-  const ir = (t, id = '') => { if (pendente) gravarPendente?.(); ver = { t, id }; sel = new Set(); selecionando = false; render(); window.scrollTo(0, 0); };
+  const ir = (t, id = '') => { editor?.assentar(); if (pendente) gravarPendente?.(); ver = { t, id }; sel = new Set(); selecionando = false; render(); window.scrollTo(0, 0); };
   const q = (s) => c.querySelector(s), qa = (s, f) => c.querySelectorAll(s).forEach(f);
 
   qa('[data-mm-volta]', (b) => b.onclick = () => { const n = ver.t === 'nota' && dados.notas.find((x) => x.id === ver.id); n?.caderno && dados.cadernos.some((x) => x.id === n.caderno) ? ir('caderno', n.caderno) : ir('inicio'); });
@@ -313,7 +339,7 @@ export function ligarMeus(c, { db, user, toast, render }) {
     if (!editor || editor.id !== aberta.id) {
       fecharEditor(); salvando = '';
       editor = criarCaderno({
-        html: aberta.html, texto: aberta.texto, camada: aberta.camada, pag: aberta.pag, folhaPadrao: window.innerWidth < 700 ? 'cel' : 'a4', toast,
+        html: aberta.html, texto: aberta.texto, camada: aberta.camada, pag: aberta.pag, folhaPadrao: window.innerWidth < 700 ? 'cel' : 'a4', toast, pontuar: pontuador(db.app),
         aoMudar: () => agendarAtual?.(),
         imagens: {
           guardar: (arq, nome) => guardarNaPagina(ctx, aberta.id, arq, nome),

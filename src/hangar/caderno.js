@@ -109,7 +109,7 @@ const ICONE = {
 };
 const ROTULO = { cursor: 'Escrever e selecionar', caneta: 'Caneta (traço à mão)', marca: 'Marca-texto à mão', linha: 'Linha reta', seta: 'Seta', ret: 'Retângulo', eli: 'Círculo ou elipse', tri: 'Triângulo', los: 'Losango', caixa: 'Caixa de texto' };
 
-export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '', folhaPadrao = 'a4', aoMudar = () => {}, imagens = null, toast = () => {} } = {}) {
+export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '', folhaPadrao = 'a4', aoMudar = () => {}, imagens = null, toast = () => {}, pontuar = null } = {}) {
   // ---------- estado ----------
   const pg = { fundo: 'pautada', regua: false, folha: FOLHAS[folhaPadrao] ? folhaPadrao : 'a4', alt: 0, rh: 0, rv: 0 }; // rh, rv = onde estão a régua horizontal e a vertical
   try { const p = JSON.parse(pag || '{}'); if (p && typeof p === 'object') { if (FUNDOS[p.fundo]) pg.fundo = p.fundo; pg.regua = !!p.regua; if (FOLHAS[p.folha]) pg.folha = p.folha; pg.alt = Math.min(ALT_MAX, Math.max(0, +p.alt || 0)); pg.rh = Math.min(ALT_MAX, Math.max(0, +p.rh || 0)); pg.rv = Math.min(800, Math.max(0, +p.rv || 0)); } } catch {}
@@ -574,38 +574,103 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
 
   // ---------- ditado por voz ----------
   // Toque em Ditar, fale, toque de novo para parar. O texto entra onde o cursor estava (na folha ou numa caixa de texto).
+  // O reconhecedor do navegador entrega só as palavras, sem pontuação. Quando quem monta o caderno passa "pontuar(fala, antes)",
+  // o que foi falado espera uma pausa, vai para essa função e entra na folha já com vírgulas, pontos e interrogações.
+  // Se ela falhar, demorar ou mexer nas palavras, o texto entra como foi ouvido.
   const Fala = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
   const btVoz = $('[data-ac="ditar"]'), ouvindo = $('.cdn-ouvindo');
   let rec = null, ditando = false, jaOuviu = false, inicioRec = 0, quedas = 0;
+  let saindo = null, tSaida = 0, prov = '', pend = [], tPend = 0, lotes = [], cadeia = Promise.resolve(), falhasPont = 0, pontVolta = 0;
+  const PAUSA = 1100, LIMITE_PONT = 6000, LOTE_MAX = 280;
+  const DICA_VOZ = pontuar ? 'fale agora. A pontuação entra sozinha (IA do site); diga "nova linha" para pular de linha. Toque em Parar para encerrar.'
+    : 'fale agora. Diga "vírgula", "ponto final" ou "nova linha". Toque em Parar para encerrar.';
   const FALADO = [[/\s*\bponto de interroga[cç][aã]o\b/gi, '?'], [/\s*\bponto de exclama[cç][aã]o\b/gi, '!'], [/\s*\bponto e v[ií]rgula\b/gi, ';'], [/\s*\bdois pontos\b/gi, ':'],
     [/\s*\bponto final\b/gi, '.'], [/\s*\bv[ií]rgula\b/gi, ','], [/\s*\b(nova linha|pr[oó]xima linha|novo par[aá]grafo)\b\s*/gi, '\n']];
-  function escreverFala(dito) {
-    let t = String(dito || '').trim(); if (!t) return;
-    for (const [re, por] of FALADO) t = t.replace(re, por);
+  const falado = (dito) => { let t = String(dito || '').trim(); for (const [re, por] of FALADO) t = t.replace(re, por); return t; };
+  const soLetras = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const semPausa = (t) => String(t).replace(/\s*\|\s*/g, ' ').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]{2,}/g, ' ');
+  // o que já está escrito na linha, antes do cursor
+  function antesDoCursor() {
     const ed = retomar(), sl = document.getSelection(), r = sl.getRangeAt(0);
-    // o que já está escrito na linha, antes do cursor, decide o espaço e a letra maiúscula
     let bloco = r.startContainer; while (bloco && bloco !== ed && bloco.parentNode !== ed) bloco = bloco.parentNode;
     const pre = document.createRange(); pre.selectNodeContents(bloco && bloco !== ed && bloco.nodeType === 1 ? bloco : ed); pre.setEnd(r.startContainer, r.startOffset);
-    const antes = pre.toString().replace(/\u200B/g, '');
+    return pre.toString().replace(/​/g, '');
+  }
+  function escreverFala(dito, pronto) {
+    let t = pronto ? String(dito || '') : falado(dito); if (!t.trim() && !t.includes('\n')) return;
+    const antes = antesDoCursor(); // decide o espaço e a letra maiúscula
     if (!antes.trim() || /[.!?]\s*$/.test(antes)) t = t.replace(/^[a-zà-ú]/, (c) => c.toUpperCase());
     t = t.replace(/([.!?]\s+|\n)([a-zà-ú])/g, (m, a, c) => a + c.toUpperCase());
     if (antes && !/\s$/.test(antes) && !/^[,.;:!?\n]/.test(t)) t = ' ' + t;
     t.split('\n').forEach((parte, i) => { if (i) document.execCommand('insertParagraph'); if (parte) document.execCommand('insertText', false, parte); });
     mudou('t');
   }
+  function statusVoz() {
+    const fila = [...lotes.map((l) => l.bruto), ...pend, prov].join(' ').replace(/\s+/g, ' ').trim();
+    if (ditando) { ouvindo.hidden = false; ouvindo.textContent = '🎤 Ouvindo… ' + (fila || DICA_VOZ); }
+    else if (saindo || lotes.length || pend.length) { ouvindo.hidden = false; ouvindo.textContent = '✍️ Pontuando… ' + fila; }
+    else { ouvindo.hidden = true; ouvindo.textContent = ''; }
+  }
+  function entregar(l, t) {
+    if (l.feito) return; l.feito = true; lotes = lotes.filter((x) => x !== l);
+    if (vivo) escreverFala(t, true);
+    statusVoz();
+  }
+  // manda o que está esperando: pela pontuação (em ordem) ou direto, como foi ouvido
+  function despachar(direto) {
+    clearTimeout(tPend); tPend = 0;
+    const partes = pend.splice(0).map(falado).filter((x) => x.trim() || x.includes('\n')); if (!partes.length) return;
+    const marcado = partes.join(' | '), l = { bruto: semPausa(marcado), feito: false }; lotes.push(l);
+    if (direto || !pontuar || Date.now() < pontVolta) return entregar(l, l.bruto);
+    cadeia = cadeia.then(async () => {
+      if (l.feito || !vivo) return;
+      let t = l.bruto;
+      try {
+        const r = await Promise.race([pontuar(marcado.replace(/[ \t]*\n[ \t]*/g, ' ¶ '), antesDoCursor().slice(-300)), new Promise((_, rej) => setTimeout(() => rej(new Error('demorou')), LIMITE_PONT))]);
+        const dev = semPausa(String(r || '').replace(/\r/g, '').replace(/^\s*FALA:\s*/i, '').replace(/\s*¶\s*/g, '\n')).replace(/^[ \t]+|[ \t]+$/g, '');
+        // só vale se as palavras e as quebras de linha forem as mesmas: a função pontua, não reescreve
+        if (dev && soLetras(dev) === soLetras(l.bruto) && dev.split('\n').length === l.bruto.split('\n').length) t = dev;
+        falhasPont = 0;
+      } catch {
+        if (++falhasPont >= 2) { falhasPont = 0; pontVolta = Date.now() + 120000; toast('A pontuação automática não respondeu. Por dois minutos o texto entra como foi ouvido.'); }
+      }
+      entregar(l, t);
+    });
+  }
   function pararDitado(aviso) {
-    ditando = false; const r = rec; rec = null; try { r?.stop(); } catch {}
-    btVoz.setAttribute('aria-pressed', 'false'); btVoz.lastElementChild.textContent = 'Ditar'; ouvindo.hidden = true; ouvindo.textContent = '';
+    const r = rec; ditando = false; rec = null; prov = '';
+    btVoz.setAttribute('aria-pressed', 'false'); btVoz.lastElementChild.textContent = 'Ditar';
+    clearTimeout(tSaida);
+    // o navegador ainda entrega o fim da frase depois do "parar": espera o encerramento dele (ou um instante) antes de fechar o lote
+    if (r && vivo) { saindo = r; tSaida = setTimeout(() => { if (saindo === r) { saindo = null; despachar(); statusVoz(); } }, 1500); }
+    try { r?.stop(); } catch {}
+    if (!r) despachar();
+    statusVoz();
     if (aviso) toast(aviso);
+  }
+  // ao fechar a nota ou sair do site: nada fica esperando; o que foi falado entra na hora, como foi ouvido
+  function assentar() {
+    if (ditando || rec) pararDitado();
+    clearTimeout(tSaida); saindo = null;
+    despachar(true); [...lotes].forEach((l) => entregar(l, l.bruto));
+    statusVoz();
   }
   function ligarRec() {
     const r = new Fala(); rec = r; inicioRec = Date.now();
     r.lang = 'pt-BR'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = !/Android/i.test(navigator.userAgent); // no Android o modo contínuo repete as frases
     r.onstart = () => { jaOuviu = true; };
     r.onresult = (e) => {
-      if (rec !== r) return; quedas = 0; let prov = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) escreverFala(x[0].transcript); else prov += x[0].transcript; }
-      ouvindo.textContent = '🎤 Ouvindo… ' + prov;
+      if (rec !== r && saindo !== r) return; quedas = 0; prov = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const x = e.results[i];
+        if (!x.isFinal) prov += x[0].transcript;
+        else if (pontuar) pend.push(x[0].transcript);
+        else escreverFala(x[0].transcript);
+      }
+      if (saindo === r) prov = '';
+      // espera uma pausa de quem fala para mandar pontuar; se a pessoa não para, manda quando junta bastante
+      if (pend.length) { clearTimeout(tPend); tPend = 0; if (pend.join(' ').length > LOTE_MAX) despachar(); else tPend = setTimeout(() => despachar(), PAUSA); }
+      statusVoz();
     };
     r.onerror = (e) => {
       if (rec !== r) return;
@@ -615,6 +680,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     };
     // o navegador encerra sozinho depois de um silêncio: continua ouvindo até tocar no botão de novo
     r.onend = () => {
+      if (saindo === r) { saindo = null; clearTimeout(tSaida); despachar(); statusVoz(); return; }
       if (!ditando || rec !== r) return;
       quedas = Date.now() - inicioRec < 500 ? quedas + 1 : 0;
       if (quedas >= 3) return pararDitado('O ditado parou. Toque em Ditar para continuar.');
@@ -628,8 +694,9 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     retomar(); // o cursor volta para onde estava (ou vai para o fim do texto)
     ditando = true; quedas = 0; jaOuviu = false;
     try { ligarRec(); } catch (er) { return pararDitado('Não deu para ligar o ditado (' + er.message + ').'); }
-    btVoz.setAttribute('aria-pressed', 'true'); btVoz.lastElementChild.textContent = 'Parar'; ouvindo.hidden = false;
-    ouvindo.textContent = '🎤 Ouvindo… fale agora. Diga "vírgula", "ponto final" ou "nova linha". Toque em Parar para encerrar.';
+    btVoz.setAttribute('aria-pressed', 'true'); btVoz.lastElementChild.textContent = 'Parar';
+    statusVoz();
+    try { pontuar?.aquecer?.(); } catch { /* só adianta a primeira resposta */ }
   }
   const aoEsconder = () => { if (document.visibilityState === 'hidden' && ditando) pararDitado(); };
   document.addEventListener('visibilitychange', aoEsconder);
@@ -845,8 +912,10 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     },
     // imagens tiradas da folha nesta sessão e que não voltaram (o dono da nota apaga do banco ao fechar)
     imagensSoltas: () => [...removidas].filter((id) => !els.some((e) => e.arq === id)),
+    // antes de gravar pela última vez: o ditado para e o que ainda esperava a pontuação entra na folha
+    assentar,
     destruir() {
-      vivo = false; fecharMenu(); pararDitado(); ro?.disconnect(); cancelAnimationFrame(quadroRo);
+      assentar(); vivo = false; fecharMenu(); clearTimeout(tPend); clearTimeout(tSaida); ro?.disconnect(); cancelAnimationFrame(quadroRo);
       document.removeEventListener('visibilitychange', aoEsconder);
       document.removeEventListener('keydown', aoTecla); document.removeEventListener('selectionchange', aoSelecao); window.removeEventListener('scroll', aoRolar);
       raiz.remove();
