@@ -25,4 +25,5 @@ export const DRIVE = {
   contrato: '15raXJdxqUUoZW1_TFB4WudgYSnGp1uWx', edital: '1d_i_ROJSnXy6GegcepS4AJKkFcsABnNi',
   // EACAR, 20/11/2026
   eacaraprox: '1nEE4ODCXve6M6jWFQjs7RYcjX8ElZlaC',
+  eacarfpl: '1WoUqJIEe1HsZwztHrx93cRLN52lJm5LC', // Guia de Plano de Voo no FPL BR (EACAR, conferido 30/11/2026), chegou em 02/12
 };

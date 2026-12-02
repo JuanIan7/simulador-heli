@@ -677,3 +677,7 @@ line.pb-gl.zero{stroke:var(--tinta3);stroke-dasharray:3 3}
 .tp-leg.tp-c-pe{background:var(--perigo);color:#fff}
 .tp-leg.tp-c-al{background:var(--alerta-claro);color:var(--tinta);box-shadow:inset 0 0 0 2px var(--alerta)}
 .tp-mot-ini{color:var(--perigo);font-weight:700}
+
+/* ---------- Estudo: bloco urgente ---------- */
+.caixa.est-urgente{grid-column:1/-1;border:2px solid var(--perigo);background:linear-gradient(135deg,var(--perigo-claro),var(--painel) 75%);box-shadow:inset 5px 0 0 var(--perigo)}
+.caixa.est-urgente .dia-cab b,.caixa.est-urgente .rotulo{color:var(--perigo)}
