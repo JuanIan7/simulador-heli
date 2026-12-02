@@ -1,8 +1,8 @@
 // Dados da aba "Plano de voo" do Hangar da Turma (grupo Voo).
-// Fonte principal: AIC N 34/23 "Circulação visual na Terminal Curitiba" (DECEA, em vigor desde 28/12/2023) e a carta
+// Fonte principal: AIC N 74/24 "Circulação visual na Terminal Curitiba" (DECEA, em vigor desde 28/11/2024; republica a AIC N 34/23) e a carta
 // CCV REH WT-Curitiba (1:100.000, AISWEB, efetiva 28 DEC 23). Coordenadas = tabela da carta (graus e minutos decimais).
 // Rumos e altitudes de cada perna: lidos na carta oficial (rumo magnético da carta, declinação de 2023) e conferidos com o Anexo B da AIC.
-// Frequências: AIC N 34/23 e AISWEB (consultado em 25/11/2026). Classe e órgão de cada perna seguem o Anexo B; onde a AIC dá
+// Frequências: AIC N 74/24 e AISWEB (consultado em 25/11/2026). Classe e órgão de cada perna seguem o Anexo B; onde a AIC dá
 // duas frequências para o trecho, o ponto exato da troca é estimado (campo "estimado") e deve ser confirmado na carta e com o instrutor.
 
 const gm = (g, m) => -(g + m / 60);   // sul e oeste negativos
@@ -45,7 +45,7 @@ export const PTS = {
   colombo: { nome: 'Colombo', tipo: 'pos', portao: true, lat: gm(25, 17.53), lon: gm(49, 13.37), dica: 'Igreja Matriz de Colombo, com o cemitério atrás.' },
 };
 
-// Órgãos e frequências (AIC N 34/23, Anexo B; AISWEB 25/11/2026)
+// Órgãos e frequências (AIC N 74/24, Anexo B; AISWEB 25/11/2026)
 export const ORGAOS = {
   fca: { nome: 'Coordenação entre aeronaves (FCA)', chamada: 'Tráfego', freq: '123,45', classe: 'G', obs: 'Espaço classe G: não há controle; avise a sua posição para os outros tráfegos.' },
   app: { nome: 'Controle Curitiba (APP-CT)', chamada: 'Controle Curitiba', freq: '129,55 ou 120,65', classe: 'D', obs: 'Frequências do APP indicadas na AIC para as REH. Na saída de SISY a escola usa 119,95: use a que o órgão ou o instrutor mandar.' },
@@ -58,18 +58,18 @@ export const ORGAOS = {
 // "estimado": a AIC dá dois órgãos para o trecho e a troca foi posta neste ponto pelo desenho da carta (confirmar).
 export const REH = {
   ALFA: { cor: '#C2410C', pernas: [
-    ['barigui', 'exercito', 194, 14, 3800, 3600, 'fca', 1], ['exercito', 'garagem', 170, 350, 3700, 3500, 'app', 1], ['garagem', 'sanepar', 132, 312, 3700, 3500, 'app'],
+    ['barigui', 'exercito', 194, 14, 3800, 3600, 'fca'], ['exercito', 'garagem', 170, 350, 3700, 3500, 'fca'], ['garagem', 'sanepar', 132, 312, 3700, 3500, 'app'],
     ['sanepar', 'barropreto', 128, 308, 3700, 3500, 'app'], ['barropreto', 'murici', 118, 298, 3700, 3500, 'twrct'], ['murici', 'gamelas', 121, 301, 3700, 3500, 'twrct'],
     ['gamelas', 'pedagio', 72, 252, 3800, 3600, 'twrct']] },
   BRAVO: { cor: '#B45309', pernas: [
-    ['exercito', 'taca', 48, 228, 3800, 3600, 'fca', 1], ['taca', 'b1', 56, 236, 3800, 3600, 'twrct', 1], ['b1', 'b2', 51, 231, 3800, 3600, 'twrct'], ['b2', 'b3', 347, 167, 3800, 3600, 'twrct'],
-    ['b3', 'shopping', 307, 127, 3800, 3700, 'app', 1], ['shopping', 'b4', 272, 92, 3800, 3700, 'app'], ['b4', 'barigui', 342, 162, 3800, 3700, 'fca', 1]] },
+    ['exercito', 'taca', 48, 228, 3800, 3600, 'fca'], ['taca', 'b1', 56, 236, 3800, 3600, 'twrct'], ['b1', 'b2', 51, 231, 3800, 3600, 'twrct'], ['b2', 'b3', 347, 167, 3800, 3600, 'twrct'],
+    ['b3', 'shopping', 307, 127, 3800, 3700, 'app'], ['shopping', 'b4', 272, 92, 3800, 3700, 'fca'], ['b4', 'barigui', 342, 162, 3800, 3700, 'fca']] },
   CHARLIE: { cor: '#7C3AED', pernas: [['barigui', 'museu', 86, 266, 3900, 3800, 'fca', 1], ['museu', 'presidio', 84, 264, 3800, 3700, 'twrbi', 1]] },
   DELTA: { cor: '#BE185D', aviso: 'Uso exclusivo de voo panorâmico, sujeito a autorização ou Carta de Acordo Operacional.', pernas: [
     ['barigui', 'tingui', 31, 211, 3800, 3600, 'fca', 1], ['tingui', 'tangua', 86, 266, 3900, 3700, 'fca', 1], ['tangua', 'museu', 172, 352, 4000, 3900, 'twrbi', 1], ['museu', 'shopping', 201, 21, 3900, 3700, 'twrbi', 1]] },
   ECHO: { cor: '#0F766E', pernas: [
-    ['atuba', 'graciosa', 122, 302, 3700, 3500, 'twrbi'], ['graciosa', 'alphaville', 121, 301, 3700, 3600, 'twrbi', 1], ['alphaville', 'panoramico', 153, 333, 3700, 3600, 'app', 1],
-    ['panoramico', 'trevopiraquara', 156, 336, 3700, 3500, 'app'], ['trevopiraquara', 'pedagio', 172, 352, 3800, 3600, 'twrct']] },
+    ['atuba', 'graciosa', 122, 302, 3700, 3500, 'twrbi'], ['graciosa', 'alphaville', 121, 301, 3700, 3600, 'twrbi'], ['alphaville', 'panoramico', 153, 333, 3700, 3600, 'app'],
+    ['panoramico', 'trevopiraquara', 156, 336, 3800, 3600, 'app'], ['trevopiraquara', 'pedagio', 172, 352, 3800, 3600, 'twrct']] },
   FOXTROT: { cor: '#1D4ED8', pernas: [['saolourenco', 'f1', 351, 171, 3900, 3700, 'twrbi'], ['f1', 'f2', 15, 195, 3900, 3700, 'twrbi'], ['f2', 'tamandare', 342, 162, 3900, 3800, 'twrbi']] },
   GOLF: { cor: '#4D7C0F', pernas: [['stacandida', 'g1', 23, 203, 3900, 3700, 'twrbi'], ['g1', 'g2', 23, 203, 3900, 3700, 'twrbi'], ['g2', 'colombo', 15, 195, 4100, 3900, 'twrbi']] },
 };
@@ -77,7 +77,7 @@ export const REH = {
 // Ligações fora das REH: saída/chegada de SISY pelo caminho mais curto até a REH (AIC 6.2) e portões dos aeródromos.
 // custo extra: preferir os corredores; o cruzamento do Bacacheri só com autorização da Torre.
 export const LIGACOES = [
-  ['sisy', 'panoramico', 'app', 'Saída de SISY para a ECHO pelo caminho mais curto (AIC 34/23, 6.2).'],
+  ['sisy', 'panoramico', 'app', 'Saída de SISY para a ECHO pelo caminho mais curto (AIC 74/24, 6.2).'],
   ['sisy', 'trevopiraquara', 'app', 'Saída de SISY para a ECHO no Trevo Piraquara.'],
   ['sisy', 'guatupe', 'app', 'De SISY ao portão Guatupê (posição da VAC do SBCT).'],
   ['guatupe', 'sbct', 'twrct', 'Portão Guatupê: ingresso no Afonso Pena pelo setor nordeste, com autorização da Torre.'],
@@ -89,7 +89,7 @@ export const LIGACOES = [
   ['presidio', 'sbbi', 'twrbi', 'Portão Presídio Ahu (Bacacheri). Reportar o Museu do Olho antes.'],
 ];
 
-// Transponder (AIC 34/23, 6.6 a 6.8)
+// Transponder (AIC 74/24, 6.6 a 6.8)
 export const TRANSPONDER = [
   ['0100', 'Helicóptero decolando de local sem órgão ATS, em classe G sob a TMA, ou antes do contato com o Controle.'],
   ['0101 a 0113', 'Código próprio que o Controle Curitiba dá ao helicóptero nas REH (a escola recebe, por exemplo, 0340: vale o que o órgão mandar).'],
@@ -97,7 +97,7 @@ export const TRANSPONDER = [
 ];
 
 export const FONTES = [
-  ['AIC N 34/23: Circulação visual na Terminal Curitiba (regras, portões e descrição das REH)', 'https://publicacoes.decea.mil.br/publicacao/aic-n-34-23'],
+  ['AIC N 74/24: Circulação visual na Terminal Curitiba (regras, portões e descrição das REH; republica a AIC N 34/23)', 'https://aisweb.decea.mil.br/?i=publicacoes&p=aic'],
   ['Carta CCV REH WT-Curitiba (rotas de helicópteros, 1:100.000)', 'https://aisweb.decea.mil.br/cartas/visuais/reh/ccv-reh-wt-curitiba_reh_20231228.pdf'],
   ['Carta CCV REA WT-Curitiba (corredores da TMA, 1:350.000)', 'https://aisweb.decea.mil.br/cartas/visuais/rea/ccv-rea-wt-curitiba_rea_20231228.pdf'],
   ['Carta WAC Curitiba', 'https://aisweb.decea.mil.br/cartas/visuais/wac/curitiba_wac_20261029.pdf'],

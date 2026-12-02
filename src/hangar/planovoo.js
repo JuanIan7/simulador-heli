@@ -1,6 +1,6 @@
 // Aba "Plano de voo" do Hangar da Turma (grupo Voo): monta uma navegação pelas Rotas Especiais de Helicópteros (REH) de Curitiba,
 // com navlog, os campos do plano de voo (como no FPL BR), a fonia de cada trecho e um treino rápido de fonia.
-// Base: AIC N 34/23 e carta CCV REH WT-Curitiba (DECEA); prazos da ICA 100-11/2017. É material de estudo: quem decide a rota é o instrutor.
+// Base: AIC N 74/24 (republica a 34/23) e carta CCV REH WT-Curitiba (DECEA); prazos da ICA 100-11/2017. É material de estudo: quem decide a rota é o instrutor.
 import { PTS, ORGAOS, REH, LIGACOES, TRANSPONDER, FONTES, APPS } from './planovoo/dados.js';
 import { distNM, proaMagnetica, fmtProa, fmtNM, fmtTempo } from './navegacao.js';
 
@@ -112,7 +112,7 @@ function fonia() {
   const destino = PTS[rota[rota.length - 1]];
   // saída
   if (rota[0] === 'sisy') {
-    out.push({ onde: 'No solo, em SISY', quem: ORGAOS.sisy, falas: [`Para coordenação 130,40, o ${mat} vai decolar de SISY pela cabeceira 27 (ou 09, conforme o vento), saindo para ${PTS[rota[1]].nome}.`, `${ab} decolado, segue para ${PTS[rota[1]].nome}, transfere Controle.`], nota: 'Transponder 0100 até o Controle dar um código (AIC 34/23, 6.7).' });
+    out.push({ onde: 'No solo, em SISY', quem: ORGAOS.sisy, falas: [`Para coordenação 130,40, o ${mat} vai decolar de SISY pela cabeceira 27 (ou 09, conforme o vento), saindo para ${PTS[rota[1]].nome}.`, `${ab} decolado, segue para ${PTS[rota[1]].nome}, transfere Controle.`], nota: 'Transponder 0100 até o Controle dar um código (AIC 74/24, 6.7).' });
     const p1 = ps[0], p2 = ps[1];
     const o1 = org(p1.org) || ORGAOS.app;
     out.push({ onde: 'Logo depois de decolar', quem: o1, falas: [`${o1.chamada}, ${mat}.`, `${mat} decolado de SISY aos ${hora(0).slice(3)}, plano notificado para ${destino.curto || destino.nome}, ${p2?.reh ? `ingressando na REH ${p2.reh} pelo ${PTS[p1.b].nome}` : `proa de ${PTS[p1.b].nome}`}, ${pes(p2?.alt || 3600)} pés, estimando ${PTS[p1.b].nome} ${aos(p1.acum)}.`],
@@ -128,7 +128,7 @@ function fonia() {
     if (p.lig && PTS[p.b].tipo === 'ad' && p.b !== 'sisy') {
       const cruza = i < ps.length - 1, depois = cruza ? PTS[ps[i + 1].b].nome : '';
       falas.push(`${o.chamada}, ${mat}, vertical ${P.tipo === 'vac' ? 'da posição' : 'do portão'} ${P.nome}, ${pes(ant.alt || 3600)} pés, ${cruza ? `solicita cruzar o ${PTS[p.b].curto} para ${depois}` : `solicita ingresso no circuito para pouso no ${PTS[p.b].curto}`}.`);
-      out.push({ onde: `${P.tipo === 'vac' ? 'Posição' : 'Portão'} ${P.nome}`, quem: o, falas, nota: cruza ? 'Cruzar o aeródromo só com autorização da Torre; nunca cruzar o eixo da pista sem ela (AIC 34/23, 6.2).' : P.dica });
+      out.push({ onde: `${P.tipo === 'vac' ? 'Posição' : 'Portão'} ${P.nome}`, quem: o, falas, nota: cruza ? 'Cruzar o aeródromo só com autorização da Torre; nunca cruzar o eixo da pista sem ela (AIC 74/24, 6.2).' : P.dica });
       continue;
     }
     if (P.tipo === 'ad') { out.push({ onde: `Cruzando o ${P.curto}`, quem: o, falas: [`${ab} cruzando o ${P.curto}, sentido ${PTS[p.b].nome}.`], nota: 'Siga exatamente o que a Torre autorizou.' }); continue; }
@@ -187,7 +187,7 @@ function cartaoNavlog() {
     <td>${p.max ? `${pes(p.min)} a ${pes(p.max)} ft` : '<span class="sub">conforme instrução</span>'}</td>
     <td>${o ? `${esc(o.chamada === 'Tráfego' ? 'Coordenação' : o.chamada)} <span class="mono">${esc(o.freq)}</span> <span class="sub">classe ${o.classe}</span>${p.est ? ' <span class="pv2-conf" title="Troca estimada pela carta">confirmar</span>' : ''}` : '<span class="sub">—</span>'}</td></tr>`; }).join('')}
   </tbody><tfoot><tr><td colspan="4">Total · calços ${esc(cfg.hora)} local (${hhmm(minutos(cfg.hora) + 180)} Z), decolagem ${hhmm(ini)}</td><td class="n"><b>${fmtNM(tot)}</b></td><td class="n"><b>${fmtTempo(tot, cfg.kt)}</b></td><td class="n"><b>${hhmm(ini + ps[ps.length - 1].acum)}</b></td><td colspan="2"></td></tr></tfoot></table></div>
-  <p class="sub">Rumo e altitudes da carta oficial (rumo magnético de 2023; a variação é de 7′ por ano para oeste). * Rumo calculado com declinação de 20° W, fora da carta. Vento não considerado. Mantenha-se à direita do eixo, com a referência à esquerda (AIC 34/23, 3.4).</p></div>`;
+  <p class="sub">Rumos da carta oficial e altitudes do Anexo B da AIC N 74/24 (rumo magnético de 2023; a variação é de 7′ por ano para oeste). * Rumo calculado com declinação de 20° W, fora da carta. Vento não considerado. Mantenha-se à direita do eixo, com a referência à esquerda (AIC 74/24, 3.4).</p></div>`;
 }
 function cartaoPlano() {
   const pl = plano(); if (!pl) return '';
@@ -197,9 +197,9 @@ function cartaoPlano() {
     ['9', 'Aeronave e esteira', 'R22 / L', 'Designativo ICAO do Robinson R22; esteira leve.'],
     ['10', 'Equipamento', cfg.eq, 'Antes da barra: comunicação e navegação (V = VHF, G = GPS). Depois: transponder (C = modo C, S = modo S). Confira o da aeronave.'],
     ['13', 'Saída e hora (UTC)', `${pl.o.icao} ${hhmm(pl.eobtUtc, '')}`, `Calços fora em UTC: ${cfg.hora} local + 3 h.`],
-    ['15', 'Velocidade, altitude e rota', `${pl.vel} ${pl.nivel} ${pl.rotaTxt}`, `Rota com as COORDENADAS das posições, porque o sistema não aceita os nomes (AIC 34/23, 3.7). ${pl.nivel === 'VFR' ? 'Altitude VFR: muda de trecho a trecho, conforme a carta.' : 'Uma altitude que serve para todos os trechos.'}`],
+    ['15', 'Velocidade, altitude e rota', `${pl.vel} ${pl.nivel} ${pl.rotaTxt}`, `Rota com as COORDENADAS das posições, porque o sistema não aceita os nomes (AIC 74/24, 3.7). ${pl.nivel === 'VFR' ? 'Altitude VFR: muda de trecho a trecho, conforme a carta.' : 'Uma altitude que serve para todos os trechos.'}`],
     ['16', 'Destino e duração (EET)', `${pl.d.icao || 'ZZZZ'} ${hhmm(pl.eet, '')}`, 'Tempo total previsto, sem vento.'],
-    ['18', 'Outras informações', pl.c18, 'DOF = data do voo (AAMMDD, em UTC). Em RMK, os NOMES dos corredores (AIC 34/23, 3.7).'],
+    ['18', 'Outras informações', pl.c18, 'DOF = data do voo (AAMMDD, em UTC). Em RMK, os NOMES dos corredores (AIC 74/24, 3.7).'],
     ['19', 'Suplementares', pl.c19, 'E/ autonomia · P/ pessoas a bordo · R/V rádio VHF · A/ cor · C/ piloto em comando.'],
   ];
   return `<div class="caixa pv2-plano"><div class="cab"><h3>Plano de voo desta rota</h3><button class="mini" data-pv-copiar>Copiar mensagem</button></div>
@@ -212,7 +212,7 @@ function cartaoPlano() {
 }
 function cartaoFonia() {
   const f = fonia(); if (!f.length) return '';
-  return `<div class="caixa pv2-fonia"><div class="cab"><h3>Fonia desta rota</h3><span class="sub">matrícula, corredor, posição, altitude e sentido (AIC 34/23, 6.9)</span></div>
+  return `<div class="caixa pv2-fonia"><div class="cab"><h3>Fonia desta rota</h3><span class="sub">matrícula, corredor, posição, altitude e sentido (AIC 74/24, 6.9)</span></div>
   <ol class="pv2-falas">${f.map((x) => `<li><div class="pv2-onde"><b>${esc(x.onde)}</b>${x.quem ? `<span class="pv2-org">${esc(x.quem.nome)} · <span class="mono">${esc(x.quem.freq)}</span></span>` : ''}</div>${x.falas.map((t) => `<p class="pv2-fala">“${esc(t)}”</p>`).join('')}${x.nota ? `<p class="sub">${esc(x.nota)}</p>` : ''}</li>`).join('')}</ol>
   <p class="sub">Modelo para estudo, no padrão do roteiro de fonia da EACAR. No ar, responda ao que o órgão disser: ele pode mandar esperar, mudar a altitude ou sair do corredor.</p></div>`;
 }
@@ -253,14 +253,14 @@ function cartaoRegras() {
   <details class="caixa pv2-det"><summary><h3>Frequências e transponder</h3></summary>
     <table class="nv-tab"><tbody>${freq.map(([a, b]) => `<tr><td>${esc(a)}</td><td class="n mono"><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table>
     <table class="nv-tab" style="margin-top:10px"><tbody>${TRANSPONDER.map(([c, t]) => `<tr><td class="mono"><b>${esc(c)}</b></td><td>${esc(t)}</td></tr>`).join('')}</tbody></table>
-    <p class="sub">AIC N 34/23 e ROTAER (AISWEB, 25/11/2026). Confira no AISWEB e nos NOTAM antes do voo.</p></details>
+    <p class="sub">AIC N 74/24 e ROTAER (AISWEB, 25/11/2026). Confira no AISWEB e nos NOTAM antes do voo.</p></details>
   <details class="caixa pv2-det"><summary><h3>Aplicativos e cartas oficiais</h3></summary>
     <ul>${APPS.map(([n, t, u]) => `<li><b>${u ? `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>` : esc(n)}</b>: ${esc(t)}</li>`).join('')}</ul>
     <div class="rotulo" style="margin-top:8px">Cartas e normas (DECEA)</div>
     <ul>${FONTES.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a></li>`).join('')}</ul></details>`;
 }
 export function telaPlanoVoo() {
-  return `<div class="cab"><h2>Plano de voo</h2><span class="sub">Corredores de helicóptero de Curitiba · AIC N 34/23</span></div>
+  return `<div class="cab"><h2>Plano de voo</h2><span class="sub">Corredores de helicóptero de Curitiba · AIC N 74/24</span></div>
   <p class="intro">Monte uma navegação pelos corredores de helicóptero (REH) de Curitiba e veja o navlog, os campos do plano de voo como no <b>FPL BR</b> e a fonia de cada trecho. Rumos, altitudes e frequências vêm da carta e da AIC oficiais do DECEA. É para estudar em solo; quem decide a rota é o instrutor.</p>
   <div class="pv2-grade"><div class="caixa nv-mapa-caixa"><div id="pvMapa" class="nv-mapa" role="application" aria-label="Mapa dos corredores de helicóptero"></div>
     <p class="sub nv-legenda">${Object.entries(REH).map(([k, r]) => `<span class="pv2-tag" style="--c:${r.cor}">${k}</span>`).join(' ')} · <span class="pv2-tri"></span> posição · <span class="nv-pt t-aerodromo"></span> aeródromo · tracejado: ligação fora da REH</p></div>
@@ -269,7 +269,7 @@ export function telaPlanoVoo() {
   <div class="pv2-duas"><div id="pvPlano">${cartaoPlano()}</div><div id="pvFonia">${cartaoFonia()}</div></div>
   <div id="pvTreino">${cartaoTreino()}</div>
   ${cartaoRegras()}
-  <p class="sub">Fontes: AIC N 34/23 (Circulação visual na Terminal Curitiba) e carta CCV REH WT-Curitiba, efetivas desde 28/12/2023; ICA 100-11/2017 e AIC N 16/17 e N 31/26; ROTAER do AISWEB (25/11/2026). Fonia de SISY: roteiro da EACAR. Onde a AIC dá dois órgãos no mesmo trecho, o ponto da troca foi estimado pela carta e aparece como "confirmar".</p>`;
+  <p class="sub">Fontes: AIC N 74/24 (Circulação visual na Terminal Curitiba, de 28/11/2024, que republica a AIC N 34/23) e carta CCV REH WT-Curitiba (efetiva desde 28/12/2023); conferido em 02/12/2026: onde a carta e o Anexo B da AIC divergem, vale aqui a AIC, que é mais nova (trecho Clube Panorâmico–Trevo Piraquara: 3.600 a 3.800 ft); ICA 100-11/2017 e AIC N 16/17 e N 31/26; ROTAER do AISWEB (25/11/2026). Fonia de SISY: roteiro da EACAR. Onde a AIC dá dois órgãos no mesmo trecho, o ponto da troca foi estimado pela carta e aparece como "confirmar".</p>`;
 }
 
 // ---------- mapa ----------
