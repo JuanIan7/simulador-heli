@@ -55,7 +55,7 @@ export const ORGAOS = {
 };
 
 // Corredores (REH). Cada perna: [de, para, rumo magnético de ida, rumo de volta, altitude máxima, altitude mínima, órgão, estimado?]
-// "estimado": a AIC dá dois órgãos para o trecho e a troca foi posta neste ponto pelo desenho da carta (confirmar).
+// "estimado": troca de órgão posta pelo desenho da carta, a confirmar. Em 02/12/2026 todas as rotas foram conferidas com o Anexo B da AIC N 74/24 e nenhuma perna está marcada.
 export const REH = {
   ALFA: { cor: '#C2410C', pernas: [
     ['barigui', 'exercito', 194, 14, 3800, 3600, 'fca'], ['exercito', 'garagem', 170, 350, 3700, 3500, 'fca'], ['garagem', 'sanepar', 132, 312, 3700, 3500, 'app'],
@@ -64,9 +64,9 @@ export const REH = {
   BRAVO: { cor: '#B45309', pernas: [
     ['exercito', 'taca', 48, 228, 3800, 3600, 'fca'], ['taca', 'b1', 56, 236, 3800, 3600, 'twrct'], ['b1', 'b2', 51, 231, 3800, 3600, 'twrct'], ['b2', 'b3', 347, 167, 3800, 3600, 'twrct'],
     ['b3', 'shopping', 307, 127, 3800, 3700, 'app'], ['shopping', 'b4', 272, 92, 3800, 3700, 'fca'], ['b4', 'barigui', 342, 162, 3800, 3700, 'fca']] },
-  CHARLIE: { cor: '#7C3AED', pernas: [['barigui', 'museu', 86, 266, 3900, 3800, 'fca', 1], ['museu', 'presidio', 84, 264, 3800, 3700, 'twrbi', 1]] },
+  CHARLIE: { cor: '#7C3AED', pernas: [['barigui', 'museu', 86, 266, 3900, 3800, 'fca'], ['museu', 'presidio', 84, 264, 3800, 3700, 'twrbi']] },
   DELTA: { cor: '#BE185D', aviso: 'Uso exclusivo de voo panorâmico, sujeito a autorização ou Carta de Acordo Operacional.', pernas: [
-    ['barigui', 'tingui', 31, 211, 3800, 3600, 'fca', 1], ['tingui', 'tangua', 86, 266, 3900, 3700, 'fca', 1], ['tangua', 'museu', 172, 352, 4000, 3900, 'twrbi', 1], ['museu', 'shopping', 201, 21, 3900, 3700, 'twrbi', 1]] },
+    ['barigui', 'tingui', 31, 211, 3800, 3600, 'fca'], ['tingui', 'tangua', 86, 266, 3900, 3700, 'fca'], ['tangua', 'museu', 172, 352, 4000, 3900, 'twrbi'], ['museu', 'shopping', 201, 21, 3900, 3700, 'twrbi']] },
   ECHO: { cor: '#0F766E', pernas: [
     ['atuba', 'graciosa', 122, 302, 3700, 3500, 'twrbi'], ['graciosa', 'alphaville', 121, 301, 3700, 3600, 'twrbi'], ['alphaville', 'panoramico', 153, 333, 3700, 3600, 'app'],
     ['panoramico', 'trevopiraquara', 156, 336, 3800, 3600, 'app'], ['trevopiraquara', 'pedagio', 172, 352, 3800, 3600, 'twrct']] },
