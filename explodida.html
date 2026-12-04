@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vista explodida · Hangar da Turma</title>
+  <meta name="description" content="Vista explodida dos helicópteros: clique nas peças, separe o conjunto e veja para que serve cada componente.">
+  <meta name="theme-color" content="#E8600A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vista explodida">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/hangar/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="icons/hangar/icone.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/src/explodida/explodida.css">
+</head>
+<body>
+  <header class="faixa"><div class="faixa-in">
+    <img src="icons/hangar/simbolo.svg" width="52" height="52" alt="">
+    <div><h1>Vista explodida</h1><div class="lema">Toque nas peças, separe o conjunto e veja para que serve cada uma · <a href="hangar.html">Hangar da Turma</a></div></div>
+  </div></header>
+  <main class="vx" id="app">
+    <div class="vx-topo">
+      <div class="vx-aeronaves" role="tablist" aria-label="Aeronave" id="aeronaves"></div>
+      <div class="vx-modos" role="tablist" aria-label="Modo" id="modos"></div>
+    </div>
+    <div class="vx-grade" id="grade">
+      <section class="vx-palco" aria-label="Modelo 3D">
+        <div class="vx-cena" id="cena">
+          <div class="vx-carregando" id="carregando">Montando a aeronave…</div>
+          <div class="vx-hud vx-hud-e" id="vistas" role="group" aria-label="Vista"></div>
+          <div class="vx-hud vx-hud-d"><button type="button" id="btCheia" class="vx-hb" aria-label="Tela cheia" title="Tela cheia"></button></div>
+        </div>
+        <div class="vx-barra" id="barra">
+          <button type="button" class="pri" id="btExplodir"></button>
+          <label class="vx-desliza"><span>Montado</span><input type="range" id="rgExplodir" min="0" max="100" value="0" aria-label="Quanto separar as peças"><span>Explodido</span></label>
+          <button type="button" class="vx-liga" id="btNomes" aria-pressed="false">Nomes</button>
+          <button type="button" class="vx-liga" id="btEnquadrar">Enquadrar</button>
+        </div>
+        <p class="vx-ajuda" id="ajuda">Arraste para girar · roda do mouse ou dois dedos para aproximar · toque numa peça para ver o que é. Tocou no vidro? Toque de novo para pegar a peça de trás.</p>
+      </section>
+      <aside class="vx-painel" id="painel" aria-live="polite"></aside>
+    </div>
+    <p class="vx-aviso" id="aviso"></p>
+  </main>
+  <footer class="rodape"><img src="icons/aguia-juanian7.png" alt="Logo JuanIan7"><span>Desenvolvido por <a href="https://github.com/JuanIan7" target="_blank" rel="noopener">JuanIan7</a> · © 2026 Juan Carlos Silva de Araujo. Todos os direitos reservados.<br><span class="aviso-cofre">Material de estudo. Não substitui o POH da aeronave, as normas vigentes nem o instrutor.</span></span></footer>
+  <script type="module" src="/src/explodida/main.js"></script>
+</body>
+</html>
