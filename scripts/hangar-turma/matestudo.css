@@ -1,0 +1,73 @@
+/* Aba Estudo › Materiais (04/12/2026): materiais por assunto, com a marcação de estudo de cada um */
+.mt-resumo{gap:12px}
+.mt-num{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mt-num b{font:800 44px/1 var(--display);color:var(--laranja-esc)}
+.mt-num span{font-size:15px;color:var(--tinta2)}
+.mt-filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mt-filtros .chips{flex:none}
+.mt-filtros .chip b{font-weight:800;color:var(--tinta3);margin-left:2px}
+.mt-filtros .chip[aria-pressed="true"] b{color:inherit}
+.mt-filtros input{flex:1 1 220px}
+.mt-agora{gap:0}
+.mt-agora>.rotulo,.mt-inicio .rotulo{color:var(--laranja-esc)}
+.mt-agora-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--linha)}
+.mt-agora>.sub{padding-top:6px}
+.mt-agora-item .mt-tx{flex:1 1 220px}
+.mt-agora-item .mt-tx b{font-size:16.5px;line-height:1.3}
+.mt-pag{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--tinta2);white-space:nowrap}
+.mt-pag input{width:78px;min-height:38px;text-align:center}
+#mtGrupos{display:flex;flex-direction:column;gap:18px}
+.mt-grupo{gap:6px}
+.mt-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.mt-item{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--linha)}
+.mt-marca{width:22px;height:22px;border-radius:50%;border:2px solid var(--linha);display:grid;place-items:center;font:800 12px/1 var(--corpo);font-style:normal;color:#fff}
+.mt-e .mt-marca{background:var(--laranja);border-color:var(--laranja);font-size:9px}
+.mt-f .mt-marca{background:var(--ok);border-color:var(--ok)}
+.mt-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.mt-tit{font-weight:700;font-size:15.5px;line-height:1.3;color:var(--tinta);text-decoration:none;overflow-wrap:anywhere}
+a.mt-tit:hover{color:var(--laranja-esc);text-decoration:underline}
+.mt-f .mt-tit{color:var(--tinta2)}
+.mt-n{opacity:.6}
+.mt-acoes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mt-b{min-height:34px;padding:4px 11px;font-size:13px;background:transparent;border:1.5px solid var(--linha);color:var(--tinta2)}
+.mt-b[aria-pressed="true"]{background:var(--laranja);border-color:var(--laranja);color:var(--sobre-laranja)}
+.mt-b.mt-ok[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.mt-x{min-height:30px;padding:2px 4px;font-size:12px;font-weight:600;background:transparent;color:var(--tinta3);text-decoration:underline}
+.mt-antigos{margin-top:4px;font-size:13.5px}
+.mt-antigos summary{cursor:pointer;color:var(--tinta3);font-weight:600}
+@media(max-width:640px){.mt-item{grid-template-columns:22px minmax(0,1fr)}.mt-acoes{grid-column:2;justify-content:flex-start}.mt-num b{font-size:38px}}
+@media(min-width:641px){.mt-acoes{flex-wrap:nowrap}}
+.mt-b.mt-cad{border-color:var(--laranja);color:var(--laranja-esc)}
+/* Tela dividida (04/12/2026): material de um lado, caderno do outro. No celular em pé, um em cima do outro. */
+html.ed-aberta,html.ed-aberta body{overflow:hidden}
+.ed{position:fixed;inset:0;z-index:15;background:var(--chao);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.ed-topo{flex:none;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:6px max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px));background:var(--painel);border-bottom:1px solid var(--linha)}
+.ed-fechar{min-height:36px;padding:5px 12px;font-size:14px}
+.ed-tit{flex:1 1 160px;min-width:0;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-topo .mt-pag input{width:70px;min-height:34px}
+.ed-modos{display:flex;background:var(--chao);border:1.5px solid var(--linha);border-radius:999px;padding:2px}
+.ed-modos button{background:transparent;border-radius:999px;min-height:30px;padding:3px 12px;font-size:13px;color:var(--tinta2)}
+.ed-modos button[aria-pressed="true"]{background:var(--laranja);color:var(--sobre-laranja)}
+.ed-corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.ed-mat{flex:0 0 var(--ed-p,50%);min-width:0;min-height:0;background:#525659;position:relative}
+.ed-mat iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.ed-semprevia{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:var(--chao)}
+.ed-semprevia p{margin:0;max-width:40ch}
+.ed-barra{flex:none;height:16px;cursor:row-resize;background:var(--linha);display:grid;place-items:center;touch-action:none}
+.ed-barra i{width:44px;height:4px;border-radius:4px;background:var(--tinta3)}
+.ed-barra:hover,.ed-arrastando .ed-barra{background:var(--laranja)}
+.ed-barra:hover i,.ed-arrastando .ed-barra i{background:var(--sobre-laranja)}
+.ed-arrastando iframe{pointer-events:none}
+.ed-arrastando{user-select:none;-webkit-user-select:none}
+.ed-cad{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--chao)}
+.ed-cad-topo{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border-bottom:1px solid var(--linha);background:var(--painel)}
+.ed-cad-in{flex:1;min-height:0;overflow:auto;padding:12px 12px 30px;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch}
+.ed-cad-in>section{display:flex;flex-direction:column;gap:14px}
+.ed-cad-in [data-painel="meus"]>.cab,.ed-cad-in [data-painel="meus"]>.intro{display:none}
+.ed-cad-in .cdn{--cdn-topo:0px!important}
+.ed-cad-in .cdn-barra{top:0}
+.ed-corpo[data-modo="mat"] .ed-cad,.ed-corpo[data-modo="mat"] .ed-barra,.ed-corpo[data-modo="cad"] .ed-mat,.ed-corpo[data-modo="cad"] .ed-barra{display:none}
+.ed-corpo[data-modo="mat"] .ed-mat{flex:1}
+@media(min-width:800px),(orientation:landscape) and (min-width:560px){.ed-corpo{flex-direction:row}.ed-barra{height:auto;width:14px;cursor:col-resize}.ed-barra i{width:4px;height:44px}}
+.ed-curto{display:none}
+@media(max-width:560px){.ed-topo{gap:6px 8px}.ed-fechar{order:-2;padding:5px 10px}.ed-tit{order:-1;flex:1 1 0;font-size:14px}.ed-longo{display:none}.ed-curto{display:inline}.ed-topo .mt-pag{flex:1 1 auto}.ed-modos button{padding:3px 10px}}

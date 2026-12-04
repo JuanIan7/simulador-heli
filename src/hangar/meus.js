@@ -83,6 +83,17 @@ export function ouvirMeus({ db, uid, aoMudar }) {
   ];
 }
 
+// ---------- usados pela tela dividida da aba Materiais (matestudo.js): o caderno ao lado do material (04/12/2026) ----------
+export const vendoMeus = () => ({ ...ver });
+export const temNotaMeus = (id) => dados.notas.some((n) => n.id === id);
+export function assentarMeus() { editor?.assentar(); if (pendente) gravarPendente?.(); }
+export function irMeus(t, id = '') { assentarMeus(); ver = { t, id }; sel = new Set(); selecionando = false; }
+export async function criarNotaMeus({ db, uid, titulo, caderno = '' }) {
+  const ref = doc(collection(db, 'estudoPessoal', uid, 'notas'));
+  await setDoc(ref, { titulo: limpa(titulo, 120), texto: '', caderno, ordem: Date.now(), em: serverTimestamp() });
+  return ref.id;
+}
+
 // ---------- telas ----------
 const notasDe = (cid) => dados.notas.filter((n) => (n.caderno || '') === cid);
 const arqsDe = ({ nota = '', caderno = '' }) => dados.arquivos.filter((a) => !a.naPagina && (a.nota || '') === nota && (nota || (a.caderno || '') === caderno));

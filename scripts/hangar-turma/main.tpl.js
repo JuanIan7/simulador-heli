@@ -18,11 +18,12 @@ import { telaNavegacao, ligarNavegacao } from './navegacao.js';
 import { telaPlanoVoo, ligarPlanoVoo } from './planovoo.js';
 import { telaPesoBal, ligarPesoBal } from './pesobal.js';
 import { telaApps, ligarApps } from './apps.js';
+import { telaMateriais, ligarMateriais, cartaoEstudando, redesenharDivisao } from './matestudo.js';
 import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from '../gastos/nomes.js';
 import { calcular, caixaPix, alertaAcertos, ligarPix, digitandoPix } from '../gastos/contas.js';
 import { telaCompras, ligarCompras, digitandoCompras } from './compras.js';
 import { telaAnotacoes, ligarAnotacoes, digitandoAnotacoes } from './anotacoes.js';
-import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus } from './meus.js';
+import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus, vendoMeus, temNotaMeus, assentarMeus, irMeus, criarNotaMeus } from './meus.js';
 import { telaProvas, ligarProvas, emProva, totalQuestoes } from './provas.js';
 import { telaContrato } from './contrato.js';
 import { telaFotos, ligarFotos } from './fotos.js';
@@ -50,6 +51,7 @@ const NOVIDADES = /*@NOVIDADES@*/;
 // Turma (20/11/2026): material novo só da turma + regra dos 3 dias. No Início aparece só o que chegou há até 3 dias;
 // depois o item fica apenas na aba Materiais, como os outros. (Fica no modelo, então sobrevive ao gerar.py.)
 const NOVIDADES_TURMA = [
+  { id: 'matestudo-2026-12-04', data: '2026-12-04', titulo: 'Materiais por assunto, com marcação do que você já estudou', desc: 'Em Estudo › Materiais: os PDFs agora ficam por assunto (manobras, R22, regulamentos, fonia...). Marque Estudando ou Estudado em cada um, guarde a página em que parou e veja quantos faltam. O que está em andamento fica fixo no topo e no Início. Só você vê a sua marcação.', aba: 'materiais' },
   { id: 'explodida-2026-12-04', data: '2026-12-04', titulo: 'Vista explodida: o R22 e o AW169 peça por peça', desc: 'Em Estudo › Vista explodida: gire o helicóptero em 3D, toque numa peça para ver o que é, para que serve e o que conferir no pré-voo, e separe o conjunto no botão Explodir. Tem tutorial guiado e teste. Entrou no lugar do Simulador.', aba: 'explodida' },
   { id: 'meus-2026-12-02', data: '2026-12-02', titulo: 'Meus materiais: o seu caderno de estudo, só seu', desc: 'Em Estudo › Meus materiais: crie notas e cadernos por assunto (Aula 1, Aula 2...). Cada nota é uma folha de caderno: letra em negrito, itálico, cor e tamanho, formas e setas, caixa de texto, imagens, folha pautada ou lisa e régua. Guarde também os seus PDFs. Ninguém da turma vê.', aba: 'meus' },
   { id: 'eacarfpl-2026-12-02', data: '2026-12-02', titulo: 'URGENTE: Guia de Plano de Voo no FPL BR, da EACAR', desc: 'Material novo da escola: o plano simplificado item a item (SISY ⇄ SBBI pela REH ECHO), o completo, erros comuns e treino com gabarito. Está no topo do Estudo, para estudar e revisar já.', aba: 'estudo', arq: 'eacarfpl' },
@@ -110,7 +112,7 @@ const lerImportar = () => { try { return sessionStorage.getItem('hangar-importar
 let importarHash = /^#importar=/.test(location.hash) ? location.hash : lerImportar();
 if (importarHash) { try { sessionStorage.setItem('hangar-importar', importarHash); history.replaceState(null, '', location.pathname + location.search + '#diario'); } catch {} }
 // Abas em dois níveis: 5 assuntos, cada um com suas abas (as 18 abas continuam as mesmas)
-const GRUPOS = [['Hoje', ['inicio','goa','tempo','conversoes']], ['Voo', ['diario','navegacao','planovoo','pesobal','apps','checklists','fip','treino']], ['Estudo', ['estudo','meus','provas','explodida','revisao','materiais']], ['Turma', ['contrato','gastos','compras','acessos','tutoriais']], ['Pessoal', ['anotacoes','fotos']]];
+const GRUPOS = [['Hoje', ['inicio','goa','tempo','conversoes']], ['Voo', ['diario','navegacao','planovoo','pesobal','apps','checklists','fip','treino']], ['Estudo', ['estudo','materiais','meus','provas','explodida','revisao']], ['Turma', ['contrato','gastos','compras','acessos','tutoriais']], ['Pessoal', ['anotacoes','fotos']]];
 const NOME_ABA = Object.fromEntries(ABAS);
 // Dúvidas não pertence a nenhum assunto: tem botão próprio ao lado de Pessoal (grupo -1)
 const grupoDe = (k) => k === 'duvidas' ? -1 : Math.max(0, GRUPOS.findIndex((g) => g[1].includes(k)));
@@ -153,6 +155,18 @@ const CRONO = [
 /*@CKDADOS@*/
 const IDS = CRONO.flatMap(d => d.itens.map(i => i.id));
 const feitos = (m) => IDS.filter(id => m?.estudo?.[id]).length;
+// Materiais: marcação de estudo de cada um, em gastosMembros/{uid}.mat (ver matestudo.js)
+const ctxMat = () => ({ membro, ARQ, SN, mats, linkSeguro, uid: user?.uid, DRIVE_PASTA });
+// O caderno de Meus materiais desenhado dentro da tela dividida dos Materiais (o material de um lado, o caderno do outro)
+const cadernoAoLado = {
+  desenhar(el) { el.innerHTML = `<section data-painel="meus">${telaMeus()}</section>`; ligarMascaras(el); ligarMeus(el, { db, user: () => user, toast, render: () => redesenharDivisao(true) }); },
+  digitando: digitandoMeus, vendo: vendoMeus, ir: irMeus, assentar: assentarMeus, temNota: temNotaMeus,
+  criarNota: (titulo, caderno) => criarNotaMeus({ db, uid: user.uid, titulo, caderno }),
+};
+function salvarMat(k, v) {
+  const m = { ...(membro.mat || {}) }; if (v) m[k] = v; else delete m[k]; membro.mat = m;
+  return updateDoc(doc(db, 'gastosMembros', user.uid), { ['mat.' + k]: v || deleteField() });
+}
 
 // ---------- entrada ----------
 const daUrl = new URLSearchParams(location.search).get('c');
@@ -244,7 +258,7 @@ function abrir() {
   parar.push(onSnapshot(collection(db, 'faq'), (s) => { faqDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => {}));
   parar.push(onSnapshot(query(collection(db, 'duvidas'), where('status', '==', 'aguardando')), (s) => { pendDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => { pendDuvidas = null; }));
   // Meus materiais: só os do próprio usuário (cadernos, notas e arquivos)
-  parar.push(...ouvirMeus({ db, uid: user.uid, aoMudar: () => { if (aba === 'meus' && !digitandoMeus()) render(); } }));
+  parar.push(...ouvirMeus({ db, uid: user.uid, aoMudar: () => { if (aba === 'meus' && !digitandoMeus()) render(); else redesenharDivisao(); } }));
   parar.push(onSnapshot(collection(db, 'anotacoes'), (s) => {
     anotacoes = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.em?.seconds || 9e9) - (a.em?.seconds || 9e9)); errAnotacoes = '';
     if (aba === 'anotacoes' && !digitandoAnotacoes()) render();
@@ -363,6 +377,7 @@ inicio(){
   <div class="grade hr-grade"><div class="caixa"><div class="cab"><div class="rotulo">Tempo agora</div><button class="mini" data-ir="tempo">METAR, TAF e previsão</button></div><div id="tpInicio" class="sub">buscando o METAR…</div></div>
   ${cartaoHoras({ lista: horasTurma, uid: user.uid, membros, erro: erroHoras })}</div>
   ${ckCartao()}<div class="grade">
+    ${cartaoEstudando(ctxMat())}
     ${(() => { const u = CRONO.find((d) => d.urgente), falta = u ? u.itens.filter((i) => !membro?.estudo?.[i.id]).length : 0; return falta ? `<div class="caixa est-urgente"><div class="rotulo">⚠ Estudo urgente</div><h3>${esc(u.nome.replace(/^⚠ URGENTE: /, ''))}</h3><p class="sub">Material novo da escola para estudar e revisar já. Faltam ${falta} de ${u.itens.length} partes.</p><div class="linha-acao"><button class="pri" data-ir="estudo">Abrir no Estudo</button>${pdf('eacarfpl', 'Abrir o guia (PDF)')}</div></div>` : ''; })()}
     <div class="caixa destaque"><div class="rotulo">Olá, ${esc(membro.nome)}</div><h3>Seu estudo: ${f} de ${IDS.length} itens</h3><div class="barra"><i style="width:${f/IDS.length*100}%"></i></div>
       <p class="sub">Comandos, aerodinâmica, limites e emergências do R22, tráfego e fonia; depois, o Esquilo. Marque cada item ao terminar.</p>
@@ -410,27 +425,8 @@ estudo(){
 /*@CHECKLISTS@*/
 /*@REVISAO@*/
 /*@TREINO@*/
-materiais(){
-  const ess = [['r22poh','POH R22 (Robinson, fev/2024)'],['r22br','R22: Suplemento Brasileiro do POH'],['delanir','Delanir: apostila PPH/PCH (aluno)'],['resumao','Resumão Piloto Privado'],['ica1004','ICA 100-4: regras para helicópteros (DECEA)'],['ica10012','ICA 100-12: regras do ar (DECEA)'],['mca10016','MCA 100-16: fraseologia (DECEA, 2025)'],['codmet','Códigos meteorológicos (METAR, TAF)'],['planovoo','Plano de voo'],['rbac67','RBAC 67: certificado médico (CMA)'],['faa6','FAA Helicopter Flying Handbook, cap. 6: peso e balanceamento'],['faa7','FAA Helicopter Flying Handbook, cap. 7: desempenho'],['is141','IS 141-007: programas de instrução (ANAC)']];
-  const eacar = [['eacarfpl','🆕 URGENTE · Guia de Plano de Voo no FPL BR (EACAR, conferido em 30/11/2026)'],['eacarsn','Safety Notices da Robinson em português (EACAR): 19 avisos ilustrados'],['eacarpoh27','POH R22 Beta II 2026/2027: tradução da EACAR'],['eacarmanobras','Manual de Manobras da EACAR, edição revisada (126 págs.)'],['eacarpeso','Peso e balanceamento do PR-HNE, passo a passo'],['eacarpre','Checklist pré-voo externo R22'],['eacaracio','Checklist de acionamento e corte R22'],['eacaremerg','Procedimentos de emergência R22'],['eacarproc','Manual de Procedimentos Operacionais (manobras, para alunos)'],['eacarman','Manual de Manobras R22 (Otavio Rosa e Rudi Barlem), edição anterior'],['eacarpoh','POH R22: tradução para alunos (EACAR, 2026), edição anterior'],['eacarfonia','Roteiro de fonia do circuito SISY'],['eacaraprox','Procedimento de aproximação normal (R22)']];
-  const extras = (s) => mats.filter((m) => m.secao === s).map((m) => `<span class="mat-turma"><a href="${esc(linkSeguro(m.link) || '#')}" target="_blank" rel="noopener noreferrer">📎 ${esc(m.titulo)}</a>${m.autor === user.uid ? `<button class="mini fantasma" data-matdel="${esc(m.id)}" aria-label="Tirar ${esc(m.titulo)}">×</button>` : ''}<span class="sub">${esc(m.nome || '')}</span></span>`).join('');
-  return `<h2>Materiais</h2><p class="intro">Os PDFs ficam numa pasta do Google Drive compartilhada com a turma. Se o Drive pedir acesso, toque em "Solicitar acesso" com a mesma conta Google que você usa aqui. O que alguém da turma acrescentar aparece direto na seção escolhida.</p>
-  <div class="caixa destaque"><h3>Documentos do curso</h3><div class="links">${pdf('contrato','Contrato 089/2026 (CBMERJ x EACAR), assinado')}${pdf('edital','Edital 34 da SENASP e anexos: Termo de Referência, ETP e IMR')}</div>
-    <p class="sub">O resumo do que a escola deve fazer, o que é nosso e os prazos está na aba <a href="#contrato" data-ir="contrato">Contrato</a>.</p></div>
-  <div class="caixa destaque"><h3>Material da EACAR</h3><div class="links">${eacar.map(([k,t])=>pdf(k,t)).join('')}${extras('eacar')}</div>
-    <p class="sub">Os três cartões também estão na aba <a href="#checklists" data-ir="checklists">Checklists</a>, para marcar item a item.</p></div>
-  <div class="caixa"><h3>Essenciais do PPH</h3><div class="links">${ess.map(([k,t])=>pdf(k,t)).join('')}${extras('essenciais')}</div></div>
-  <div class="caixa"><h3>Safety Notices do R22</h3><div class="links">${SN.map(([k,c,t]) => pdf(k, c + ' · ' + t)).join('')}${extras('sn')}</div></div>
-  <div class="caixa"><h3>Esquilo (2º momento)</h3><div class="links">${pdf('dominio','Livro Domínio da Máquina: emergências do Esquilo AS350/H125 (Cmte Deccache, 2024)')}${extras('esquilo')}</div>
-    <p class="sub">Livro comprado pela turma: uso só entre nós.</p></div>
-  ${mats.some((m) => m.secao === 'outros') ? `<div class="caixa"><h3>Outros</h3><div class="links">${extras('outros')}</div></div>` : ''}
-  <div class="caixa"><h3>Acrescentar material</h3><p class="sub">Coloque o arquivo no seu Google Drive (ou em outro site), copie o link de compartilhamento e cole aqui. Ele aparece na hora para a turma. No Drive, deixe o arquivo como "Qualquer pessoa com o link".</p>
-    <form id="fMat" class="form"><label class="largo">Título<input id="mTit" required data-m="texto" maxlength="120" placeholder="Ex.: Resumo de autorrotação do Meira"></label>
-      <label>Seção<select id="mSec"><option value="eacar">Material da EACAR</option><option value="essenciais">Essenciais do PPH</option><option value="sn">Safety Notices</option><option value="esquilo">Esquilo</option><option value="outros">Outros</option></select></label>
-      <label>Link<input id="mLink" required type="url" maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://drive.google.com/..."></label>
-      <div class="largo linha-acao"><button class="pri" type="submit">Acrescentar</button><span class="sub" id="mMsg"></span></div></form></div>
-  <div class="caixa"><h3>Pasta completa</h3><div class="links">${DRIVE_PASTA ? `<a class="pdf" href="https://drive.google.com/drive/folders/${DRIVE_PASTA}" target="_blank" rel="noopener">📁 Abrir a pasta no Google Drive</a>` : ''}<a href="explodida.html" target="_blank" rel="noopener">Vista explodida (R22 e AW169)</a></div></div>`;
-},
+// Materiais por assunto, com a marcação de estudo de cada um (04/12/2026): a tela fica em matestudo.js
+materiais(){ return telaMateriais(ctxMat()); },
 gastos(){ return quadro('gastos.html', 'Gastos da turma'); },
 diario(){ return `<p class="sub">Só você vê os seus voos; a turma vê só o seu total de horas, no ranking do Início. <a href="fichas.html" target="_blank" rel="noopener">Arquivos antigos de DB e ficha</a> continuam guardados aí, caso você já tenha subido algum.</p>` + quadro('diario.html', 'Diário de voo', importarHash); },
 fip(){
@@ -530,6 +526,7 @@ const LIGAR = {
 /*@LIGAR_TREINO@*/
 /*@LIGAR_CK@*/
   materiais(c){
+    ligarMateriais(c, { membro: () => membro, dados: ctxMat, hoje, toast, render: () => { if (aba === 'materiais') render(); }, salvar: salvarMat, caderno: cadernoAoLado });
     c.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); irPara(b.dataset.ir); }));
     c.querySelectorAll('[data-matdel]').forEach(b => b.onclick = () => { if (confirm('Tirar este material da lista?')) deleteDoc(doc(db, 'materiais', b.dataset.matdel)).catch(() => toast('Não deu para tirar.')); });
     $('#fMat').onsubmit = async (e) => {
