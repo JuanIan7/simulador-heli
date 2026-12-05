@@ -33,3 +33,12 @@
 #mmNovoCad[hidden]{display:none!important}
 .mm-cadtit{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .mm-cadnome{font-size:20px;font-weight:700;flex:1;min-width:0}
+/* enviar caderno ou nota em PDF ou Word */
+.mm-folga{flex:1}
+.mm-envio{width:min(94vw,470px);padding:18px;gap:10px}
+.mm-envio h3,.mm-envio p{margin:0}
+.mm-envio-nome{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.mm-envio-st{min-height:22px;font-weight:600;overflow-wrap:anywhere}
+.mm-envio [data-fmt]{flex:1 1 130px;min-height:48px;font-size:16px}
+.mm-envio-pronto .btn,.mm-envio-pronto button{flex:1 1 130px;min-height:46px;justify-content:center;text-align:center}
+.mm-envio-pronto[hidden]{display:none}

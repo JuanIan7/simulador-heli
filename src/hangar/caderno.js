@@ -1028,6 +1028,13 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     imagensSoltas: () => [...removidas].filter((id) => !els.some((e) => e.arq === id)),
     // antes de gravar pela última vez: o ditado para e o que ainda esperava a pontuação entra na folha
     assentar,
+    // para enviar em PDF ou Word (exportar.js): espera as imagens da folha e entrega a folha viva, já pintada, para ser medida e copiada
+    async retrato() {
+      const faltam = [...new Set(els.filter((e) => e.t === 'img').map((e) => e.arq))].filter((id) => !urls.has(id));
+      if (imagens) await Promise.all(faltam.map((id) => imagens.url(id).then((u) => { urls.set(id, u); }, () => {})));
+      selecionar(null); sincCaixas(); pintarTudo(); altura();
+      return { folha, texto, svg, caixas, f: { ...F() }, tipo: pg.folha, fundo: pg.fundo, baixo: els.reduce((m, e) => Math.max(m, caixaDe(e).y + caixaDe(e).h), 0) };
+    },
     destruir() {
       assentar(); vivo = false; fecharMenu(); janelaFig?.remove(); clearTimeout(tPend); clearTimeout(tSaida); ro?.disconnect(); cancelAnimationFrame(quadroRo);
       document.removeEventListener('visibilitychange', aoEsconder);

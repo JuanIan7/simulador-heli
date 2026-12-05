@@ -716,6 +716,15 @@ line.pb-gl.zero{stroke:var(--tinta3);stroke-dasharray:3 3}
 #mmNovoCad[hidden]{display:none!important}
 .mm-cadtit{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .mm-cadnome{font-size:20px;font-weight:700;flex:1;min-width:0}
+/* enviar caderno ou nota em PDF ou Word */
+.mm-folga{flex:1}
+.mm-envio{width:min(94vw,470px);padding:18px;gap:10px}
+.mm-envio h3,.mm-envio p{margin:0}
+.mm-envio-nome{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.mm-envio-st{min-height:22px;font-weight:600;overflow-wrap:anywhere}
+.mm-envio [data-fmt]{flex:1 1 130px;min-height:48px;font-size:16px}
+.mm-envio-pronto .btn,.mm-envio-pronto button{flex:1 1 130px;min-height:46px;justify-content:center;text-align:center}
+.mm-envio-pronto[hidden]{display:none}
 
 /* ---------- caderno: editor de página das notas (Meus materiais) ---------- */
 .cdn{--cdn-papel:#FFFEFA;--cdn-tinta:#1B1714;--cdn-pauta:#C3D2EA;--cdn-margem:#E9A5A5;--s:1;display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
@@ -865,6 +874,8 @@ a.mt-tit:hover{color:var(--laranja-esc);text-decoration:underline}
 html.ed-aberta,html.ed-aberta body{overflow:hidden}
 .ed{position:fixed;inset:0;z-index:15;background:var(--chao);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 .ed-topo{flex:none;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:6px max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px));background:var(--painel);border-bottom:1px solid var(--linha)}
+.ed-pag-aviso{flex:none;margin:0;padding:4px max(10px,env(safe-area-inset-left,0px));background:#fff7d6;color:#5a4a00;border-bottom:1px solid var(--linha);font-size:12.5px;line-height:1.3}
+.ed-pag-aviso[hidden]{display:none}
 .ed-fechar{min-height:36px;padding:5px 12px;font-size:14px}
 .ed-tit{flex:1 1 160px;min-width:0;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-topo .mt-pag input{width:70px;min-height:34px}

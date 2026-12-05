@@ -139,7 +139,7 @@ function telaCaderno(c) {
   const ns = notasDe(c.id);
   return `<div class="linha-acao"><button class="mini" data-mm-volta>← Meus materiais</button></div>
   <div class="caixa destaque"><div class="cab"><h3 class="mm-cadtit">📚 <input class="mm-cadnome" id="mmCadRenome" value="${esc(c.nome)}" maxlength="80" aria-label="Nome do caderno"></h3><span class="sub">${ns.length} ${ns.length === 1 ? 'nota' : 'notas'}</span></div>
-    <div class="linha-acao"><button class="pri" data-mm-novanota="${esc(c.id)}">📝 Nova nota neste caderno</button></div></div>
+    <div class="linha-acao"><button class="pri" data-mm-novanota="${esc(c.id)}">📝 Nova nota neste caderno</button>${ns.length ? `<button type="button" data-mm-envio="c:${esc(c.id)}" title="Enviar o caderno em PDF ou Word${ns.length > 1 ? ', com sumário' : ''}">📤 Enviar caderno</button>` : ''}</div></div>
   <div class="caixa"><h3>Notas, na ordem</h3><div class="mm-lista">${ns.map((n) => linhaNota(n, { mover: true })).join('') || '<p class="sub">Caderno vazio. Crie a primeira nota (ex.: Aula 1).</p>'}</div></div>
   <div class="caixa"><h3>Arquivos do caderno</h3>${blocoArquivos(arqsDe({ caderno: c.id }), 'c:' + c.id)}</div>
   <div class="linha-acao"><button class="fantasma mm-perigo" data-mm-cadel="${esc(c.id)}">Apagar o caderno (as notas viram notas soltas)</button></div>`;
@@ -147,7 +147,7 @@ function telaCaderno(c) {
 
 function telaNota(n) {
   const c = dados.cadernos.find((x) => x.id === n.caderno), tit = pendente?.id === n.id ? pendente.titulo : n.titulo;
-  return `<div class="linha-acao"><button class="mini" data-mm-volta>← ${c ? esc(c.nome) : 'Meus materiais'}</button><span class="sub" id="mmSalvo">${salvando || (n.alt ? 'salva ' + dataTxt(n.alt) : '')}</span></div>
+  return `<div class="linha-acao"><button class="mini" data-mm-volta>← ${c ? esc(c.nome) : 'Meus materiais'}</button><span class="sub" id="mmSalvo">${salvando || (n.alt ? 'salva ' + dataTxt(n.alt) : '')}</span><span class="mm-folga"></span><button type="button" class="mini" data-mm-envio="n:${esc(n.id)}" title="Enviar esta nota em PDF ou Word">📤 Enviar</button></div>
   <div class="caixa mm-editor">
     <input id="mmTitulo" class="mm-titulo" value="${esc(tit)}" maxlength="120" placeholder="Título (ex.: Aula 1: aerodinâmica)" autocomplete="off">
     <label class="mm-cadsel">Caderno: <select id="mmNotaCad"><option value="">(nota solta)</option>${dados.cadernos.map((x) => `<option value="${esc(x.id)}" ${x.id === n.caderno ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
@@ -256,6 +256,55 @@ async function apagarArquivo(db, uid, a) {
   const s = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', a.id, 'partes'));
   await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
   await deleteDoc(doc(db, 'estudoPessoal', uid, 'arquivos', a.id));
+}
+
+// ---------- enviar caderno ou nota em PDF ou Word (exportar.js só é carregado quando alguém pede) ----------
+// Caderno com mais de uma nota vai com sumário; nota sozinha vai sem. O arquivo é montado no próprio aparelho.
+function abrirEnvio(alvo, { db, uid, toast }) {
+  editor?.assentar(); if (pendente) gravarPendente?.();
+  const cad = alvo.startsWith('c:') ? dados.cadernos.find((x) => x.id === alvo.slice(2)) : null;
+  const lista = cad ? notasDe(cad.id) : dados.notas.filter((x) => x.id === alvo.slice(2));
+  if (!lista.length) return toast(cad ? 'Este caderno ainda não tem nota.' : 'Nota não encontrada.');
+  // a nota aberta vai como está na tela, mesmo que a última letra ainda não tenha chegado ao banco
+  const notas = lista.map((n) => (editor && editor.id === n.id ? { ...n, ...editor.dados(), titulo: limpa(document.getElementById('mmTitulo')?.value ?? n.titulo, 120) } : n));
+  const nome = cad ? cad.nome : (notas[0].titulo || 'Nota sem título'), comSum = !!cad && notas.length > 1;
+  const m = document.createElement('div'); m.className = 'mm-modal';
+  m.innerHTML = `<div class="mm-modal-cx mm-envio" role="dialog" aria-modal="true" aria-label="Enviar ${cad ? 'o caderno' : 'a nota'}">
+    <h3>📤 Enviar ${cad ? 'o caderno' : 'a nota'}</h3>
+    <p class="mm-envio-nome">${esc(nome)}</p>
+    <p class="sub">${cad ? `${notas.length} ${notas.length === 1 ? 'nota' : 'notas'}. ` : ''}${comSum ? 'Vai com sumário na primeira página: tocar no nome de uma nota leva direto à página dela.' : cad ? 'Com uma nota só, vai sem sumário.' : 'Nota sozinha vai sem sumário.'}</p>
+    <p class="sub"><b>PDF:</b> as folhas saem como estão na tela, com os desenhos no lugar. <b>Word:</b> o texto vem editável, para continuar escrevendo, e os desenhos, as imagens e as caixas de texto ficam no mesmo lugar da folha.</p>
+    <div class="linha-acao"><button type="button" class="pri" data-fmt="pdf">📄 PDF</button><button type="button" data-fmt="docx">📝 Word</button></div>
+    <p class="mm-envio-st" role="status" aria-live="polite">Escolha o formato.</p>
+    <div class="linha-acao mm-envio-pronto" hidden></div>
+    <div class="linha-acao"><span class="mm-folga"></span><button type="button" class="mini fantasma" data-fechar>Fechar</button></div></div>`;
+  const st = m.querySelector('.mm-envio-st'), pronto = m.querySelector('.mm-envio-pronto'), bts = m.querySelectorAll('[data-fmt]');
+  const urls = new Map(); let urlArq = '', arq = null, ocupado = false, aberto = true;
+  const soltar = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); };
+  const fechar = () => { aberto = false; m.remove(); if (urlArq) URL.revokeObjectURL(urlArq); if (!ocupado) soltar(); };
+  const imagens = { url: async (id) => { if (urlsPagina.has(id)) return urlsPagina.get(id); if (!urls.has(id)) urls.set(id, await montar(db, uid, { id, mime: 'image/jpeg' })); return urls.get(id); } };
+  const gerar = async (fmt) => {
+    if (ocupado) return; ocupado = true; pronto.hidden = true; bts.forEach((b) => (b.disabled = true));
+    try {
+      st.textContent = 'Preparando…';
+      const { gerarArquivo } = await import('./exportar.js');
+      const r = await gerarArquivo({ titulo: nome, notas, formato: fmt, sumario: !!cad, imagens, progresso: (t) => { st.textContent = t; } });
+      if (!aberto) return;
+      if (urlArq) URL.revokeObjectURL(urlArq);
+      arq = new File([r.blob], r.nome, { type: r.blob.type }); urlArq = URL.createObjectURL(arq);
+      st.textContent = `Pronto: ${r.nome} · ${r.paginas} ${r.paginas === 1 ? 'página' : 'páginas'} · ${tam(r.blob.size)}`;
+      const pode = !!navigator.canShare?.({ files: [arq] });
+      pronto.innerHTML = `${pode ? '<button type="button" class="pri" data-compartilhar>📤 Enviar</button>' : ''}<a class="btn${pode ? '' : ' pri'}" href="${urlArq}" download="${esc(r.nome)}">⬇️ Baixar</a>`;
+      pronto.hidden = false;
+    } catch (e) { if (aberto) st.textContent = 'Não deu para montar o arquivo (' + (e.code || e.message || e) + ').'; }
+    finally { ocupado = false; bts.forEach((b) => (b.disabled = false)); if (!aberto) soltar(); }
+  };
+  m.addEventListener('click', (e) => {
+    if (e.target === m || e.target.closest('[data-fechar]')) return fechar();
+    const f = e.target.closest('[data-fmt]'); if (f) return gerar(f.dataset.fmt);
+    if (e.target.closest('[data-compartilhar]') && arq) navigator.share({ files: [arq], title: nome }).catch((er) => { if (er?.name !== 'AbortError') toast('Não deu para abrir o envio. Use o Baixar.'); });
+  });
+  document.body.appendChild(m);
 }
 
 // ---------- ações ----------
@@ -378,6 +427,8 @@ export function ligarMeus(c, { db, user, toast, render }) {
     try { for (const a of anexos) await apagarArquivo(db, uid, a); await deleteDoc(doc(col('notas'), id)); ir(n?.caderno ? 'caderno' : 'inicio', n?.caderno || ''); }
     catch (er) { toast('Não deu para apagar (' + (er.code || er.message) + ').'); }
   });
+
+  qa('[data-mm-envio]', (b) => b.onclick = () => abrirEnvio(b.dataset.mmEnvio, ctx));
 
   // arquivos
   qa('[data-mm-arquivo]', (inp) => inp.onchange = () => { const fs = [...inp.files]; inp.value = ''; if (fs.length) enviar(fs, inp.dataset.mmArquivo, ctx); });
