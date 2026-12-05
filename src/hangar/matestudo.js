@@ -209,6 +209,7 @@ export function abrirDivisao(i, ctx) {
       <div class="ed-modos" role="group" aria-label="O que mostrar"><button type="button" data-edm="mat" aria-pressed="false">Material</button><button type="button" data-edm="dois" aria-pressed="true">Os dois</button><button type="button" data-edm="cad" aria-pressed="false">Caderno</button></div>
       <a class="btn mini" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" title="Abrir o material em outra aba">↗</a>
     </header>
+    <p class="ed-pag-aviso" role="status"${st.p ? '' : ' hidden'}>${st.p ? `Você parou na pág. ${esc(st.p)}. O leitor abre na pág. 1: role até a pág. ${esc(st.p)}.` : ''}</p>
     <div class="ed-corpo" data-modo="dois">
       <div class="ed-mat">${url ? `<iframe src="${esc(url)}" title="${esc(i.t)}" allow="fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>`
         : `<div class="ed-semprevia"><p>Este material não abre aqui dentro (não é um arquivo do Google Drive).</p><a class="btn pri" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Abrir em outra aba</a><p class="sub">Deixe a outra aba ao lado e use o caderno aqui.</p></div>`}</div>
@@ -252,7 +253,7 @@ export function abrirDivisao(i, ctx) {
   el.querySelector('#edPag').onchange = (e) => {
     const a = ctx.membro()?.mat?.[k]; if (!a) return;
     const pg = Math.max(0, Math.min(9999, Math.round(+e.target.value || 0))), v = { ...a }; if (pg) v.p = pg; else delete v.p;
-    ctx.salvar(k, v).then(() => ctx.toast(pg ? `Página ${pg} guardada` : 'Página apagada'), () => ctx.toast('Não salvou. Tente de novo.'));
+    ctx.salvar(k, v).then(() => { ctx.toast(pg ? `Página ${pg} guardada` : 'Página apagada'); const av = el.querySelector('.ed-pag-aviso'); av.hidden = !pg; av.textContent = pg ? `Você parou na pág. ${pg}. O leitor abre na pág. 1: role até a pág. ${pg}.` : ''; }, () => ctx.toast('Não salvou. Tente de novo.'));
   };
   // arrastar a barra do meio (a camada por cima impede o PDF de engolir o movimento)
   const barra = el.querySelector('.ed-barra');
