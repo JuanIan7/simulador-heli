@@ -166,6 +166,13 @@ export function ligarMateriais(c, ctx) {
     const i = catalogo(ctx.dados()).flatMap((g) => g.itens).find((x) => x.k === b.dataset.mtdiv);
     if (i) abrirDivisao(i, ctx);
   }));
+  // a página recarregou com a tela dividida aberta (o navegador descarta a aba quando falta memória): abre de novo, uma vez
+  if (!divisao && !reabriu && ctx.membro()) { // só com a ficha do membro já lida, para não gravar por cima da marcação
+    reabriu = true;
+    let k = ''; try { k = sessionStorage.getItem(CHAVE_ABERTA) || ''; } catch {}
+    const i = k && catalogo(ctx.dados()).flatMap((g) => g.itens).find((x) => x.k === k);
+    if (i) { abrirDivisao(i, ctx, { reaberta: true }); const p = ctx.membro()?.mat?.[k]?.p; ctx.toast(p ? `A página recarregou. O material e o caderno voltaram; role até a pág. ${p}.` : 'A página recarregou. O material e o caderno voltaram.'); }
+  }
   c.querySelectorAll('[data-mtpag]').forEach((inp) => (inp.onchange = () => {
     const k = inp.dataset.mtpag, atual = ctx.membro()?.mat?.[k]; if (!atual) return;
     const p = Math.max(0, Math.min(9999, Math.round(+inp.value || 0)));
@@ -187,18 +194,21 @@ export function cartaoEstudando(ctx) {
 // ---------- tela dividida: o material de um lado e o caderno (Meus materiais) do outro ----------
 // O caderno é o mesmo da aba Meus materiais: tudo o que for escrito aqui aparece lá. A última nota aberta com um
 // material fica ligada a ele (mat[chave].nota) e volta sozinha na vez seguinte.
-let divisao = null;
+let divisao = null, reabriu = false;
+const CHAVE_ABERTA = 'hangar-divisao-aberta'; // material com a tela dividida aberta nesta aba do navegador (some ao fechar)
 const previa = (link) => { const m = /drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/.exec(link || ''); return m ? `https://drive.google.com/file/d/${m[1]}/preview` : ''; };
 
-export function abrirDivisao(i, ctx) {
+export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
   if (divisao) return;
+  try { sessionStorage.setItem(CHAVE_ABERTA, i.k); } catch {}
   const cad = ctx.caderno, k = i.k;
   let st = ctx.membro()?.mat?.[k];
-  if (!st || st.s !== 'e') {   // abrir com o caderno já é estar estudando
+  if (!reaberta && (!st || st.s !== 'e')) {   // abrir com o caderno já é estar estudando
     st = { ...(st?.nota ? { nota: st.nota } : {}), s: 'e', em: st?.s === 'e' ? st.em : ctx.hoje(), ...(st?.p ? { p: st.p } : {}) };
     ctx.salvar(k, st).catch(() => {}); ctx.toast('Fixado em Estudando agora');
   }
-  if (st.nota && cad.temNota(st.nota)) cad.ir('nota', st.nota);
+  st ||= {};
+  let quer = st.nota || '';
   const url = previa(i.link);
   const el = document.createElement('div'); el.className = 'ed'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Estudar com o caderno ao lado');
   let p = 50;
@@ -224,12 +234,15 @@ export function abrirDivisao(i, ctx) {
   const guardarP = () => { try { localStorage.setItem(chaveP(), Math.round(p)); } catch {} };
   lerP(); addEventListener('resize', lerP);
   let visto = '';
-  const desenhar = () => { const v = cad.vendo(), chave = v.t + ':' + v.id, y = pane.scrollTop; cad.desenhar(pane); pane.scrollTop = chave === visto ? y : 0; visto = chave; };
+  const desenhar = () => {
+    if (quer) { if (cad.temNota(quer)) { cad.ir('nota', quer); quer = ''; } else if (cad.vendo().t !== 'inicio') quer = ''; }
+    const v = cad.vendo(), chave = v.t + ':' + v.id, y = pane.scrollTop; cad.desenhar(pane); pane.scrollTop = chave === visto ? y : 0; visto = chave; };
   desenhar();
   const guardarNota = () => { const v = cad.vendo(), a = ctx.membro()?.mat?.[k]; if (a && v.t === 'nota' && v.id !== a.nota) ctx.salvar(k, { ...a, nota: v.id }).catch(() => {}); };
   const fechar = (voltar = true) => {
     if (!divisao) return;
     cad.assentar(); guardarNota();
+    try { sessionStorage.removeItem(CHAVE_ABERTA); } catch {}
     removeEventListener('popstate', aoVoltar); removeEventListener('resize', lerP); el.remove(); document.documentElement.classList.remove('ed-aberta'); divisao = null;
     if (voltar && history.state?.hangarDivisao) history.back();
     ctx.render();
