@@ -274,7 +274,7 @@ function abrirEnvio(alvo, { db, uid, toast }) {
     <p class="mm-envio-nome">${esc(nome)}</p>
     <p class="sub">${cad ? `${notas.length} ${notas.length === 1 ? 'nota' : 'notas'}. ` : ''}${comSum ? 'Vai com sumário na primeira página: tocar no nome de uma nota leva direto à página dela.' : cad ? 'Com uma nota só, vai sem sumário.' : 'Nota sozinha vai sem sumário.'}</p>
     <p class="sub"><b>PDF:</b> as folhas saem como estão na tela, com os desenhos no lugar. <b>Word:</b> o texto vem editável, para continuar escrevendo, e os desenhos, as imagens e as caixas de texto ficam no mesmo lugar da folha.</p>
-    <div class="linha-acao"><button type="button" class="pri" data-fmt="pdf">📄 PDF</button><button type="button" data-fmt="docx">📝 Word</button></div>
+    <div class="linha-acao"><button type="button" data-fmt="pdf" aria-pressed="false">📄 PDF</button><button type="button" data-fmt="docx" aria-pressed="false">📝 Word</button></div>
     <p class="mm-envio-st" role="status" aria-live="polite">Escolha o formato.</p>
     <div class="linha-acao mm-envio-pronto" hidden></div>
     <div class="linha-acao"><span class="mm-folga"></span><button type="button" class="mini fantasma" data-fechar>Fechar</button></div></div>`;
@@ -284,7 +284,7 @@ function abrirEnvio(alvo, { db, uid, toast }) {
   const fechar = () => { aberto = false; m.remove(); if (urlArq) URL.revokeObjectURL(urlArq); if (!ocupado) soltar(); };
   const imagens = { url: async (id) => { if (urlsPagina.has(id)) return urlsPagina.get(id); if (!urls.has(id)) urls.set(id, await montar(db, uid, { id, mime: 'image/jpeg' })); return urls.get(id); } };
   const gerar = async (fmt) => {
-    if (ocupado) return; ocupado = true; pronto.hidden = true; bts.forEach((b) => (b.disabled = true));
+    if (ocupado) return; ocupado = true; pronto.hidden = true; bts.forEach((b) => { const sim = b.dataset.fmt === fmt; b.disabled = true; b.classList.toggle('pri', sim); b.setAttribute('aria-pressed', String(sim)); });
     try {
       st.textContent = 'Preparando…';
       const { gerarArquivo } = await import('./exportar.js');
