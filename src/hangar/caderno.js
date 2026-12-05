@@ -194,7 +194,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
     <p class="cdn-ouvindo" hidden aria-live="polite"></p>
   </div>
   <div class="cdn-area"><div class="cdn-zoom"><div class="cdn-folha">
-    <div class="cdn-texto" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota" spellcheck="true"></div>
+    <div class="cdn-texto" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota" lang="pt-BR" spellcheck="true" autocorrect="on" autocapitalize="sentences"></div>
     <svg class="cdn-svg" xmlns="${NS}"></svg>
     <div class="cdn-caixas"></div>
     <div class="cdn-reguas"></div>
@@ -334,7 +334,7 @@ export function criarCaderno({ html = '', texto: puro = '', camada = '', pag = '
   }
   function divCaixa(e) {
     let d = [...caixas.children].find((x) => x.dataset.cx === e.id);
-    if (!d) { d = document.createElement('div'); d.className = 'cdn-caixa'; d.dataset.cx = e.id; d.contentEditable = 'true'; d.setAttribute('role', 'textbox'); d.setAttribute('aria-label', 'Caixa de texto'); d.innerHTML = limparHtml(e.html || ''); caixas.appendChild(d); }
+    if (!d) { d = document.createElement('div'); d.className = 'cdn-caixa'; d.dataset.cx = e.id; d.contentEditable = 'true'; d.lang = 'pt-BR'; d.spellcheck = true; d.setAttribute('autocorrect', 'on'); d.setAttribute('autocapitalize', 'sentences'); d.setAttribute('role', 'textbox'); d.setAttribute('aria-label', 'Caixa de texto'); d.innerHTML = limparHtml(e.html || ''); caixas.appendChild(d); }
     d.style.left = f1(e.x) + 'px'; d.style.top = f1(e.y) + 'px'; d.style.width = f1(e.w) + 'px';
     d.style.borderColor = corDe(e.cor, 'var(--cdn-tinta)') || 'transparent'; d.style.backgroundColor = corDe(e.fundo, 'var(--cdn-tinta)') || 'transparent'; d.style.borderWidth = (e.esp || 3) / 2 + 'px';
     return d;
