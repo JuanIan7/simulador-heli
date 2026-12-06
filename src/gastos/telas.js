@@ -66,16 +66,26 @@ function fixarOrdem(pes) {
 
 const item = (x, acao) => `<li><span>${esc(x.g.descricao)} <span class="sub">${dCurta(x.g.data)}</span></span><b>${brl(x.v)}</b>${acao || ''}</li>`;
 function cartaoPessoa(o, eu, membros) {
-  const pix = pixDe(membros, o.nome), aberto = o.meDeve.length || o.devo.length, falta = o.meDeve.filter((x) => !x.agora);
-  const saldo = o.saldo > 0 ? `<span class="selo lan">acerto: te paga ${brl(o.saldo)}</span>` : o.saldo < 0 ? `<span class="selo nao">acerto: você paga ${brl(-o.saldo)}</span>` : `<span class="selo cin">em dia</span>`;
   const par = (de, para) => `${esc(de)}|${esc(para)}`;
+  const pix = pixDe(membros, o.nome), aberto = o.meDeve.length || o.devo.length, falta = o.meDeve.filter((x) => !x.agora);
+  // Os dois devem um ao outro: uma transferência só, já descontada, e um botão só que quita os dois lados.
+  // Sem o "✓ Recebi" por item, que quitava só um lado e deixava a dívida contrária em aberto (caso Meira, 06/12/2026).
+  const mutuo = falta.length > 0 && o.devo.length > 0;
+  const pixBt = pix ? `<button class="mini pri" data-pix-copiar="${esc(pix)}">Copiar Pix de ${esc(o.nome)}</button>` : `<span class="sub">${esc(o.nome)} ainda não cadastrou o Pix</span>`;
+  const conta = `${brl(soma(falta))} que ${esc(o.nome)} te deve − ${brl(soma(o.devo))} que você deve a ${esc(o.nome)}`;
+  const topo = !mutuo ? '' : `<div class="acerto-unico">${o.saldo > 0
+      ? `<div class="au-tit">${esc(o.nome)} te transfere <b>${brl(o.saldo)}</b></div><div class="sub">${conta}. Uma transferência só, já descontada.</div><div class="linha-acao"><button class="mini pri" data-quitar="${par(o.nome, eu)}">✓ Recebi ${brl(o.saldo)}</button></div><div class="sub">Confirmar quita os dois lados: o que ${esc(o.nome)} te devia e o que você devia a ${esc(o.nome)}.</div>`
+      : o.saldo < 0
+      ? `<div class="au-tit">Você transfere <b>${brl(-o.saldo)}</b> a ${esc(o.nome)}</div><div class="sub">${conta}. Uma transferência só, já descontada.</div>${o.devo.every((x) => x.inf) ? `<div class="linha-acao"><span class="sub">⏳ Você avisou que pagou. Falta ${esc(o.nome)} confirmar.</span><button class="mini" data-desinformar="${par(eu, o.nome)}">Desfazer aviso</button></div>` : `<div class="linha-acao">${pixBt}<button class="mini" data-informar="${par(eu, o.nome)}">✓ Já paguei ${brl(-o.saldo)}</button></div>`}<div class="sub">Quando ${esc(o.nome)} confirmar, quitam os dois lados.</div>`
+      : `<div class="au-tit">Ficam quites</div><div class="sub">${conta} = R$ 0,00. Ninguém transfere nada.</div><div class="linha-acao"><button class="mini pri" data-quitar="${par(o.nome, eu)}">✓ Marcar como acertado</button></div>`}</div>`;
+  const saldo = o.saldo > 0 ? `<span class="selo lan">acerto: te paga ${brl(o.saldo)}</span>` : o.saldo < 0 ? `<span class="selo nao">acerto: você paga ${brl(-o.saldo)}</span>` : `<span class="selo cin">em dia</span>`;
   return `<details class="pessoa" data-pessoa="${esc(o.nome)}" ${aberto ? 'open' : ''}><summary><b>${esc(o.nome)}</b>${saldo}</summary>
-    ${falta.length && o.devo.length ? `<p class="sub conta-par">${esc(o.nome)} te deve <b>${brl(soma(falta))}</b> − você deve a ${esc(o.nome)} <b>${brl(soma(o.devo))}</b> = ${o.saldo > 0 ? `<b>${esc(o.nome)} te paga só ${brl(o.saldo)}</b>` : o.saldo < 0 ? `<b>você paga só ${brl(-o.saldo)}</b>` : '<b>ficam quites</b>'}</p>` : ''}
-    ${o.meDeve.length ? `<div class="bloco"><div class="rot nao">${esc(o.nome)} te deve · ${brl(soma(falta))}</div><ul>${o.meDeve.map((x) => x.agora ? item(x, `<span class="sub ok-agora">✓ recebido agora</span><button class="mini" data-parte="${x.g.id}" data-nome="${esc(x.nome)}" title="Marcou por engano? Volta para pendente">↩</button>`) : item(x, `<button class="mini ${x.inf ? 'pri' : ''}" data-parte="${x.g.id}" data-nome="${esc(x.nome)}">${x.inf ? '💰 avisou · confirmar' : '✓ Recebi'}</button>`)).join('')}</ul></div>` : ''}
+    ${topo}
+    ${o.meDeve.length ? `<div class="bloco"><div class="rot nao">${esc(o.nome)} te deve · ${brl(soma(falta))}</div><ul>${o.meDeve.map((x) => x.agora ? item(x, `<span class="sub ok-agora">✓ recebido agora</span><button class="mini" data-parte="${x.g.id}" data-nome="${esc(x.nome)}" title="Marcou por engano? Volta para pendente">↩</button>`) : item(x, mutuo ? (x.inf ? '<span class="sub">💰 avisou</span>' : '') : `<button class="mini ${x.inf ? 'pri' : ''}" data-parte="${x.g.id}" data-nome="${esc(x.nome)}">${x.inf ? '💰 avisou · confirmar' : '✓ Recebi'}</button>`)).join('')}</ul></div>` : ''}
     ${o.pagou.length ? `<div class="bloco"><div class="rot ok">Já te pagou · ${brl(soma(o.pagou))}</div><ul>${o.pagou.map((x) => item(x, `<span class="sub">✓${quandoQuitou(x.g, x.nome)}</span><button class="mini" data-parte="${x.g.id}" data-nome="${esc(x.nome)}" title="Marcou por engano? Volta para pendente">↩</button>`)).join('')}</ul>${(() => { const d = o.pagou.map((x) => x.g.quitadosEm?.[x.nome]).filter(Boolean).sort().pop(); return d ? `<div class="linha-acao"><button class="mini" data-desquitar="${esc(o.nome)}|${esc(eu)}|${d}">↩ Desfazer o acerto de ${dCurta(d)}</button></div>` : ''; })()}</div>` : ''}
     ${o.devo.length ? `<div class="bloco"><div class="rot nao">Você deve a ${esc(o.nome)} · ${brl(soma(o.devo))}</div><ul>${o.devo.map((x) => item(x, x.inf ? '<span class="sub">⏳ avisei</span>' : '')).join('')}</ul></div>` : ''}
     ${o.paguei.length ? `<div class="bloco"><div class="rot ok">Você já pagou · ${brl(soma(o.paguei))}</div><ul>${o.paguei.map((x) => item(x, `<span class="sub">✓${quandoQuitou(x.g, eu)}</span>`)).join('')}</ul></div>` : ''}
-    ${aberto ? `<div class="linha-acao">${o.saldo > 0 ? `<button class="mini" data-quitar="${par(o.nome, eu)}">✓ Recebi tudo (${brl(o.saldo)})</button>` : ''}
+    ${aberto && !mutuo ? `<div class="linha-acao">${o.saldo > 0 ? `<button class="mini" data-quitar="${par(o.nome, eu)}">✓ Recebi tudo (${brl(o.saldo)})</button>` : ''}
       ${o.saldo < 0 ? `${pix ? `<button class="mini pri" data-pix-copiar="${esc(pix)}">Copiar Pix de ${esc(o.nome)}</button>` : `<span class="sub">${esc(o.nome)} ainda não cadastrou o Pix</span>`}<button class="mini" data-informar="${par(eu, o.nome)}">✓ Já paguei ${brl(-o.saldo)}</button>` : ''}</div>
 ` : ''}
   </details>`;
@@ -104,7 +114,7 @@ export function telaMeu(ctx) {
       <div class="tot"><span>Eu devo</span><b class="${liqDevo ? 'neg' : ''}">${brl(liqDevo)}</b><span>${res.avisei ? `⏳ ${brl(res.avisei)} avisei que paguei` : res.devo > liqDevo ? `${brl(res.devo - liqDevo)} já descontados de quem me deve` : `já paguei ${brl(res.paguei)}`}</span></div>
     </div></section>
   ${devem.length ? `<section class="cartao"><div class="cab"><h3>Quem me deve</h3><b class="v">${brl(devem.reduce((s, o) => s + o.saldo, 0))}</b></div>${devem.map((o) => cartaoPessoa(o, eu, membros)).join('')}
-    <p class="dica">Toque em <b>✓ Recebi</b> no item que caiu na sua conta (ou em <b>Recebi tudo</b>). Quem deve só avisa; quem confirma é você.</p></section>` : ''}
+    <p class="dica">Quando vocês dois devem um ao outro, o cartão mostra <b>uma transferência só, já descontada</b>: confirme por ela. Se só a pessoa te deve, toque em <b>✓ Recebi</b> no item que caiu na sua conta (ou em <b>Recebi tudo</b>). Quem deve só avisa; quem confirma é você.</p></section>` : ''}
   ${devo.length ? `<section class="cartao"><div class="cab"><h3>A quem eu devo</h3><b class="v">${brl(-devo.reduce((s, o) => s + o.saldo, 0))}</b></div>${devo.map((o) => cartaoPessoa(o, eu, membros)).join('')}</section>` : ''}
   ${!devem.length && !devo.length ? '<section class="cartao"><div class="vazio">✓ Você não deve nada a ninguém, e ninguém te deve.</div></section>' : ''}
   ${emDia.length ? `<section class="cartao"><h3>Em dia</h3>${emDia.map((o) => cartaoPessoa(o, eu, membros)).join('')}</section>` : ''}
