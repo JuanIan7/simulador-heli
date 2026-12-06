@@ -12,7 +12,7 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, updateDoc, collection, on
 import { FIREBASE_CONFIG, ADMINS } from '../firebase-config.js';
 import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from './nomes.js';
 import { brl, partes, calcular, caixaPix, ligarPix, digitandoPix, hojeIso as hojeContas } from './contas.js';
-import { seletor, telaMeu, telaTurma, ehPessoal } from './telas.js';
+import { seletor, telaMeu, telaTurma, ehPessoal, soltarOrdem } from './telas.js';
 import { suportaVoz, ouvir, interpretar } from './voz.js';
 import { limpar, limparNome, formatarDinheiro, dataValida, hojeIso, celulaCsv, ligarMascaras } from '../entrada.js';
 
@@ -137,12 +137,28 @@ async function criarGrupo() {
 }
 
 // ---------- telas ----------
+// Partes confirmadas nesta visita (ficam no lugar, marcadas "recebido agora") e cartões que o usuário abriu ou fechou.
+const recem = new Set(), abertos = new Map();
+// Antes de redesenhar, guarda onde está um cartão visível; depois, rola o necessário para ele ficar no mesmo ponto da tela.
+function ancora() {
+  const vis = [...el.querySelectorAll('[data-pessoa]')].find((d) => { const r = d.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  el.querySelectorAll('[data-pessoa]').forEach((d) => abertos.set(d.dataset.pessoa, d.open));
+  return vis ? { nome: vis.dataset.pessoa, top: vis.getBoundingClientRect().top } : null;
+}
+function voltarAncora(a) {
+  el.querySelectorAll('[data-pessoa]').forEach((d) => { if (abertos.has(d.dataset.pessoa)) d.open = abertos.get(d.dataset.pessoa); });
+  if (!a) return;
+  const d = [...el.querySelectorAll('[data-pessoa]')].find((x) => x.dataset.pessoa === a.nome);
+  if (d) window.scrollBy(0, d.getBoundingClientRect().top - a.top);
+}
+
 function telaPrincipal(trocandoPix = false) {
   editando = null;
+  const anc = ancora();
   const eu = membro.nome;
   const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}hangar.html?c=${membro.codigo}`;
   const pix = caixaPix(membro, trocandoPix);
-  const ctx = { eu, gastos, membros, grupo, CATEGORIAS, admin: ehAdmin(), filtro, filtroMeu, hoje: hoje() };
+  const ctx = { eu, gastos, membros, grupo, CATEGORIAS, admin: ehAdmin(), filtro, filtroMeu, hoje: hoje(), recem };
   el.innerHTML = `${pix ? `<section class="cartao">${pix}</section>` : ''}<section class="cartao seg-cartao">${seletor(visao)}</section>
     ${visao === 'meu' ? telaMeu(ctx) : telaTurma(ctx) + `<section class="cartao"><h3>Convidar a turma</h3>
       <p class="sub">É o link do Hangar da Turma (estudo, materiais, gastos e diário num lugar só). Cada um entra com o próprio Google e escolhe o nome.</p>
@@ -151,7 +167,7 @@ function telaPrincipal(trocandoPix = false) {
       <form id="fPessoa" class="form"><label>Acrescentar pessoa<input id="nPessoa" data-m="nome" maxlength="24" placeholder="Nome"></label><div class="linha-acao" style="align-items:end"><button type="submit">Acrescentar</button></div></form>
     </section>`}`;
   ligarPix(el, { db, uid: user.uid, quem: eu, gastos: () => gastos, toast, depois: (v, trocar) => { if (v) membro.pix = v; telaPrincipal(!!trocar); } });
-  el.querySelectorAll('[data-visao]').forEach((b) => b.onclick = () => { visao = b.dataset.visao; try { localStorage.setItem('gastos-visao', visao); } catch {} telaPrincipal(); });
+  el.querySelectorAll('[data-visao]').forEach((b) => b.onclick = () => { visao = b.dataset.visao; soltarOrdem(); recem.clear(); try { localStorage.setItem('gastos-visao', visao); } catch {} telaPrincipal(); });
   el.querySelectorAll('[data-fm]').forEach((b) => b.onclick = () => { filtroMeu = b.dataset.fm; telaPrincipal(); });
   el.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filtro = b.dataset.f; telaPrincipal(); });
   $('#btNovo').onclick = () => telaGasto(null);
@@ -163,6 +179,7 @@ function telaPrincipal(trocandoPix = false) {
   $('#btCsv')?.addEventListener('click', baixarCsv); $('#btCopiar')?.addEventListener('click', () => copiar(resumo(), 'Resumo copiado'));
   $('#btLink')?.addEventListener('click', () => navigator.share ? navigator.share({ title: 'Gastos da turma', text: 'Controle de gastos do curso de PPH. Entre com o seu Google:', url: link }).catch(() => {}) : copiar(link, 'Link copiado'));
   ligarMascaras(el);
+  voltarAncora(anc);
   $('#fPessoa')?.addEventListener('submit', async (e) => { e.preventDefault(); const n = limparNome($('#nPessoa').value, 24); if (n.length < 2) { toast('Escreva um nome com pelo menos 2 letras.'); return; } try { await updateDoc(doc(db, 'gastosConvites', membro.codigo), { pessoas: arrayUnion(n) }); toast(n + ' acrescentado'); } catch (e2) { toast('Não salvou: ' + (e2.code || e2.message)); } });
 }
 
@@ -178,6 +195,7 @@ async function alternarQuitado(id, nome) {
   const q = new Set(g.quitados || []); const pago = !q.has(nome);
   if (!pago && !confirm(`Voltar "${g.descricao}" de ${nome} para pendente? (use se marcou como recebido por engano)`)) return;
   pago ? q.add(nome) : q.delete(nome);
+  if (pago) recem.add(id + '|' + nome); else recem.delete(id + '|' + nome);
   try { await setDoc(doc(db, 'gastos', id), { quitados: [...q], quitadosEm: { [nome]: pago ? hojeContas() : deleteField() }, atualizadoPor: membro.nome, atualizadoEm: serverTimestamp() }, { merge: true }); toast(pago ? `${nome}: recebido, quitado` : `${nome}: voltou para pendente`); }
   catch (e) { toast('Não salvou: ' + (e.code || e.message)); }
 }

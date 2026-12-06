@@ -41,25 +41,37 @@ export function resumoMeu(eu, gastos) {
 }
 
 // Minha relação com cada pessoa: o que ela me deve (item a item), o que já me pagou, o que eu devo a ela e o que já paguei.
-export function porPessoa(eu, gastos) {
+// recem: partes ("id|nome") confirmadas nesta visita: continuam no lugar, marcadas "recebido agora", para nada pular sob o dedo
+export function porPessoa(eu, gastos, recem = new Set()) {
   const m = {}, O = (n) => (m[n] ||= { nome: n, meDeve: [], pagou: [], devo: [], paguei: [] });
   for (const g of coletivos(gastos)) {
     if (!g.pagoPor) continue;
     const ps = partes(g);
-    if (g.pagoPor === eu) ps.filter((x) => !x.pagador).forEach((x) => (x.quitado ? O(x.nome).pagou : O(x.nome).meDeve).push({ g, v: x.valor, inf: x.informado, nome: x.nome }));
+    if (g.pagoPor === eu) ps.filter((x) => !x.pagador).forEach((x) => { const it = { g, v: x.valor, inf: x.informado, nome: x.nome }; if (!x.quitado) O(x.nome).meDeve.push(it); else if (recem.has(g.id + '|' + x.nome)) O(x.nome).meDeve.push({ ...it, agora: true }); else O(x.nome).pagou.push(it); });
     else { const minha = ps.find((x) => x.nome === eu); if (minha) (minha.quitado ? O(g.pagoPor).paguei : O(g.pagoPor).devo).push({ g, v: minha.valor, inf: minha.informado, nome: eu }); }
   }
-  return Object.values(m).map((o) => ({ ...o, saldo: soma(o.meDeve) - soma(o.devo) })).sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo) || a.nome.localeCompare(b.nome));
+  return Object.values(m).map((o) => ({ ...o, saldo: soma(o.meDeve.filter((x) => !x.agora)) - soma(o.devo) })).sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo) || a.nome.localeCompare(b.nome));
+}
+
+// Ordem e bloco (me deve / devo / em dia) de cada pessoa ficam fixos enquanto a tela está aberta:
+// confirmar um recebimento não faz o cartão descer nem trocar de bloco. Volta a ordenar ao recarregar.
+let ordemFixa = null;
+export const soltarOrdem = () => { ordemFixa = null; };
+function fixarOrdem(pes) {
+  const lugarDe = (o) => (o.saldo > 0 ? 'devem' : o.saldo < 0 ? 'devo' : 'emdia');
+  ordemFixa ||= new Map();
+  for (const o of pes) if (!ordemFixa.has(o.nome)) ordemFixa.set(o.nome, { lugar: lugarDe(o), i: ordemFixa.size });
+  return pes.map((o) => ({ ...o, ...ordemFixa.get(o.nome) })).sort((a, b) => a.i - b.i);
 }
 
 const item = (x, acao) => `<li><span>${esc(x.g.descricao)} <span class="sub">${dCurta(x.g.data)}</span></span><b>${brl(x.v)}</b>${acao || ''}</li>`;
 function cartaoPessoa(o, eu, membros) {
-  const pix = pixDe(membros, o.nome), aberto = o.meDeve.length || o.devo.length;
+  const pix = pixDe(membros, o.nome), aberto = o.meDeve.length || o.devo.length, falta = o.meDeve.filter((x) => !x.agora);
   const saldo = o.saldo > 0 ? `<span class="selo lan">acerto: te paga ${brl(o.saldo)}</span>` : o.saldo < 0 ? `<span class="selo nao">acerto: você paga ${brl(-o.saldo)}</span>` : `<span class="selo cin">em dia</span>`;
   const par = (de, para) => `${esc(de)}|${esc(para)}`;
-  return `<details class="pessoa" ${aberto ? 'open' : ''}><summary><b>${esc(o.nome)}</b>${saldo}</summary>
-    ${o.meDeve.length && o.devo.length ? `<p class="sub conta-par">${esc(o.nome)} te deve <b>${brl(soma(o.meDeve))}</b> − você deve a ${esc(o.nome)} <b>${brl(soma(o.devo))}</b> = ${o.saldo > 0 ? `<b>${esc(o.nome)} te paga só ${brl(o.saldo)}</b>` : o.saldo < 0 ? `<b>você paga só ${brl(-o.saldo)}</b>` : '<b>ficam quites</b>'}</p>` : ''}
-    ${o.meDeve.length ? `<div class="bloco"><div class="rot nao">${esc(o.nome)} te deve · ${brl(soma(o.meDeve))}</div><ul>${o.meDeve.map((x) => item(x, `<button class="mini ${x.inf ? 'pri' : ''}" data-parte="${x.g.id}" data-nome="${esc(x.nome)}">${x.inf ? '💰 avisou · confirmar' : '✓ Recebi'}</button>`)).join('')}</ul></div>` : ''}
+  return `<details class="pessoa" data-pessoa="${esc(o.nome)}" ${aberto ? 'open' : ''}><summary><b>${esc(o.nome)}</b>${saldo}</summary>
+    ${falta.length && o.devo.length ? `<p class="sub conta-par">${esc(o.nome)} te deve <b>${brl(soma(falta))}</b> − você deve a ${esc(o.nome)} <b>${brl(soma(o.devo))}</b> = ${o.saldo > 0 ? `<b>${esc(o.nome)} te paga só ${brl(o.saldo)}</b>` : o.saldo < 0 ? `<b>você paga só ${brl(-o.saldo)}</b>` : '<b>ficam quites</b>'}</p>` : ''}
+    ${o.meDeve.length ? `<div class="bloco"><div class="rot nao">${esc(o.nome)} te deve · ${brl(soma(falta))}</div><ul>${o.meDeve.map((x) => x.agora ? item(x, `<span class="sub ok-agora">✓ recebido agora</span><button class="mini" data-parte="${x.g.id}" data-nome="${esc(x.nome)}" title="Marcou por engano? Volta para pendente">↩</button>`) : item(x, `<button class="mini ${x.inf ? 'pri' : ''}" data-parte="${x.g.id}" data-nome="${esc(x.nome)}">${x.inf ? '💰 avisou · confirmar' : '✓ Recebi'}</button>`)).join('')}</ul></div>` : ''}
     ${o.pagou.length ? `<div class="bloco"><div class="rot ok">Já te pagou · ${brl(soma(o.pagou))}</div><ul>${o.pagou.map((x) => item(x, `<span class="sub">✓${quandoQuitou(x.g, x.nome)}</span><button class="mini" data-parte="${x.g.id}" data-nome="${esc(x.nome)}" title="Marcou por engano? Volta para pendente">↩</button>`)).join('')}</ul>${(() => { const d = o.pagou.map((x) => x.g.quitadosEm?.[x.nome]).filter(Boolean).sort().pop(); return d ? `<div class="linha-acao"><button class="mini" data-desquitar="${esc(o.nome)}|${esc(eu)}|${d}">↩ Desfazer o acerto de ${dCurta(d)}</button></div>` : ''; })()}</div>` : ''}
     ${o.devo.length ? `<div class="bloco"><div class="rot nao">Você deve a ${esc(o.nome)} · ${brl(soma(o.devo))}</div><ul>${o.devo.map((x) => item(x, x.inf ? '<span class="sub">⏳ avisei</span>' : '')).join('')}</ul></div>` : ''}
     ${o.paguei.length ? `<div class="bloco"><div class="rot ok">Você já pagou · ${brl(soma(o.paguei))}</div><ul>${o.paguei.map((x) => item(x, `<span class="sub">✓${quandoQuitou(x.g, eu)}</span>`)).join('')}</ul></div>` : ''}
@@ -80,8 +92,8 @@ function historico(res, eu, filtroMeu) {
 }
 
 export function telaMeu(ctx) {
-  const { eu, gastos, membros, filtroMeu = 'todos' } = ctx, res = resumoMeu(eu, gastos), pes = porPessoa(eu, gastos);
-  const devem = pes.filter((o) => o.saldo > 0), devo = pes.filter((o) => o.saldo < 0), emDia = pes.filter((o) => !o.saldo);
+  const { eu, gastos, membros, filtroMeu = 'todos' } = ctx, res = resumoMeu(eu, gastos), pes = fixarOrdem(porPessoa(eu, gastos, ctx.recem));
+  const devem = pes.filter((o) => o.lugar === 'devem'), devo = pes.filter((o) => o.lugar === 'devo'), emDia = pes.filter((o) => o.lugar === 'emdia');
   // nos cartões vai o líquido (já compensando quem deve para quem), igual ao que cada um de fato paga
   const liqDevem = devem.reduce((s, o) => s + o.saldo, 0), liqDevo = -devo.reduce((s, o) => s + o.saldo, 0);
   return `<section class="cartao"><div class="cab"><div><h2>Olá, ${esc(eu)}</h2><div class="sub">o que você gastou no curso até agora</div></div><div class="linha-acao"><button class="pri" id="btFalar">🎤 Falar gasto</button><button id="btNovo">+ Novo gasto</button><button id="btNovoMeu">+ Só meu</button></div></div>
