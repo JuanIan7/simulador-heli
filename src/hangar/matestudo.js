@@ -310,6 +310,7 @@ export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
 // chamado quando as notas mudam no banco: redesenha o caderno da tela dividida, se ela estiver aberta e ninguém estiver digitando
 // (forcar = pedido da própria tela do caderno, que sempre redesenha)
 export function redesenharDivisao(forcar = false) { if (divisao && (forcar || !divisao.digitando())) divisao.desenhar(); }
-export const divisaoAberta = () => !!divisao;
+// (a classe vem antes de `divisao`: o caderno é desenhado pela primeira vez quando a tela dividida ainda está montando)
+export const divisaoAberta = () => !!divisao || document.documentElement.classList.contains('ed-aberta');
 // chave do material que estava aberto na tela dividida antes de a página recarregar (uma vez só, como nos Materiais)
 export function divisaoParaReabrir(prefixo) { if (divisao) return ''; let k = ''; try { k = sessionStorage.getItem(CHAVE_ABERTA) || ''; } catch {} return k.startsWith(prefixo) ? k : ''; }
