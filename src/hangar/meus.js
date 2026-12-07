@@ -11,6 +11,7 @@ import { doc, setDoc, updateDoc, deleteDoc, getDocs, collection, onSnapshot, ser
 import { criarCaderno } from './caderno.js';
 import { FIGURAS_BOMBEIRO } from './figuras.js';
 import { ligarAppCheck } from './goaficha.js';
+import { divisaoAberta } from './matestudo.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const limpa = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -103,7 +104,8 @@ function cartaoArquivo(a) {
   const img = a.mime.startsWith('image/');
   return `<div class="mm-arq">
     <button type="button" class="mm-arq-abre" data-mm-abrir="${esc(a.id)}" aria-label="Abrir ${esc(a.nome)}">${img && a.mini ? `<img src="${esc(a.mini)}" alt="" loading="lazy">` : `<span class="mm-ico">${img ? '🖼️' : '📄'}</span>`}</button>
-    <div class="mm-arq-txt"><b>${esc(a.nome)}</b><span class="sub">${img ? 'imagem' : 'PDF'} · ${tam(a.tamanho || 0)}${a.em ? ' · ' + dataTxt(a.em) : ''}</span></div>
+    <div class="mm-arq-txt"><b>${esc(a.nome)}</b><span class="sub">${img ? 'imagem' : 'PDF'} · ${tam(a.tamanho || 0)}${a.em ? ' · ' + dataTxt(a.em) : ''}</span>
+      ${divisaoAberta() ? '' : `<button type="button" class="mini pri mm-estudar" data-mm-estudar="${esc(a.id)}" title="Abrir ${img ? 'a imagem' : 'o PDF'} de um lado e o caderno do outro, para anotar">📖 Estudar com caderno</button>`}</div>
     <button type="button" class="mini fantasma" data-mm-arqdel="${esc(a.id)}" aria-label="Apagar ${esc(a.nome)}">×</button></div>`;
 }
 const blocoArquivos = (lista, alvo) => `<div class="mm-arqs">${lista.map(cartaoArquivo).join('') || '<p class="sub">Nenhum arquivo ainda.</p>'}</div>
@@ -236,6 +238,9 @@ async function guardarNaPagina({ db, uid }, notaId, arq, nome) {
   return { id: ref.id, w, h, url };
 }
 
+// para a tela dividida: o arquivo pelo id e o blob dele
+export const arquivoMeus = (id) => dados.arquivos.find((x) => x.id === id) || null;
+export const urlArquivoMeus = (db, uid, a) => montar(db, uid, a);
 async function montar(db, uid, a) {
   const s = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', a.id, 'partes'));
   const b64 = s.docs.sort((x, y) => +x.id - +y.id).map((d) => d.data().b64).join('');
@@ -308,7 +313,7 @@ function abrirEnvio(alvo, { db, uid, toast }) {
 }
 
 // ---------- ações ----------
-export function ligarMeus(c, { db, user, toast, render }) {
+export function ligarMeus(c, { db, user, toast, render, estudar }) {
   const uid = user()?.uid; if (!uid) return;
   const ctx = { db, uid, toast, render };
   const col = (k) => collection(db, 'estudoPessoal', uid, k);
@@ -443,6 +448,7 @@ export function ligarMeus(c, { db, user, toast, render }) {
       if (w) w.location.href = url; else { const l = document.createElement('a'); l.href = url; l.download = a.nome; l.click(); }
     } catch (e) { w?.close(); toast('Não deu para abrir (' + (e.code || e.message) + ').'); }
   });
+  qa('[data-mm-estudar]', (b) => b.onclick = () => { const a = arquivoMeus(b.dataset.mmEstudar); if (a && estudar) estudar(a); });
   qa('[data-mm-arqdel]', (b) => b.onclick = async () => {
     const a = dados.arquivos.find((x) => x.id === b.dataset.mmArqdel); if (!a || !confirm(`Apagar "${a.nome}"? Não dá para desfazer.`)) return;
     try { await apagarArquivo(db, uid, a); toast('Arquivo apagado.'); } catch (e) { toast('Não deu para apagar (' + (e.code || e.message) + ').'); }

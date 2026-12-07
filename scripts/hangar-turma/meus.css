@@ -42,3 +42,4 @@
 .mm-envio [data-fmt]{flex:1 1 130px;min-height:48px;font-size:16px}
 .mm-envio-pronto .btn,.mm-envio-pronto button{flex:1 1 130px;min-height:46px;justify-content:center;text-align:center}
 .mm-envio-pronto[hidden]{display:none}
+.mm-arq-txt .mm-estudar{margin-top:6px;align-self:flex-start}

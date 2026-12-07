@@ -18,12 +18,12 @@ import { telaNavegacao, ligarNavegacao } from './navegacao.js';
 import { telaPlanoVoo, ligarPlanoVoo } from './planovoo.js';
 import { telaPesoBal, ligarPesoBal } from './pesobal.js';
 import { telaApps, ligarApps } from './apps.js';
-import { telaMateriais, ligarMateriais, cartaoEstudando, redesenharDivisao } from './matestudo.js';
+import { telaMateriais, ligarMateriais, cartaoEstudando, redesenharDivisao, abrirDivisao, divisaoParaReabrir } from './matestudo.js';
 import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from '../gastos/nomes.js';
 import { calcular, caixaPix, alertaAcertos, ligarPix, digitandoPix } from '../gastos/contas.js';
 import { telaCompras, ligarCompras, digitandoCompras } from './compras.js';
 import { telaAnotacoes, ligarAnotacoes, digitandoAnotacoes } from './anotacoes.js';
-import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus, vendoMeus, temNotaMeus, assentarMeus, irMeus, criarNotaMeus } from './meus.js';
+import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus, vendoMeus, temNotaMeus, assentarMeus, irMeus, criarNotaMeus, arquivoMeus, urlArquivoMeus } from './meus.js';
 import { telaProvas, ligarProvas, emProva, totalQuestoes } from './provas.js';
 import { telaContrato } from './contrato.js';
 import { telaFotos, ligarFotos } from './fotos.js';
@@ -347,6 +347,7 @@ const NOVIDADES = {
 // Turma (20/11/2026): material novo só da turma + regra dos 3 dias. No Início aparece só o que chegou há até 3 dias;
 // depois o item fica apenas na aba Materiais, como os outros. (Fica no modelo, então sobrevive ao gerar.py.)
 const NOVIDADES_TURMA = [
+  { id: 'estudar-pdf-2026-12-07', data: '2026-12-07', titulo: 'Seus PDFs com o caderno ao lado', desc: 'Em Estudo › Meus materiais: cada PDF ou imagem que você guardou tem o botão Estudar com caderno. O arquivo abre de um lado e o caderno do outro, para anotar enquanto lê. O PDF volta na página em que você parou e guarda sozinho a página enquanto você rola.', aba: 'meus' },
   { id: 'enviar-caderno-2026-12-05', data: '2026-12-05', titulo: 'Enviar caderno ou nota em PDF ou Word', desc: 'Em Estudo › Meus materiais: abra um caderno ou uma nota e toque em Enviar. Escolha PDF ou Word e mande pelo WhatsApp, e-mail ou baixe. O caderno com mais de uma nota vai com sumário: tocar no nome da nota leva direto à página dela. No PDF as folhas saem como estão na tela; no Word o texto vem editável, para continuar escrevendo, com os desenhos no mesmo lugar.', aba: 'meus' },
   { id: 'matestudo-2026-12-04', data: '2026-12-04', titulo: 'Materiais por assunto, com marcação do que você já estudou', desc: 'Em Estudo › Materiais: os PDFs agora ficam por assunto (manobras, R22, regulamentos, fonia...). Marque Estudando ou Estudado em cada um, guarde a página em que parou e veja quantos faltam. O que está em andamento fica fixo no topo e no Início. Só você vê a sua marcação.', aba: 'materiais' },
   { id: 'explodida-2026-12-04', data: '2026-12-04', titulo: 'Vista explodida: o R22 e o AW169 peça por peça', desc: 'Em Estudo › Vista explodida: gire o helicóptero em 3D, toque numa peça para ver o que é, para que serve e o que conferir no pré-voo, e separe o conjunto no botão Explodir. Tem tutorial guiado e teste. Entrou no lugar do Simulador.', aba: 'explodida' },
@@ -644,6 +645,11 @@ const cadernoAoLado = {
   digitando: digitandoMeus, vendo: vendoMeus, ir: irMeus, assentar: assentarMeus, temNota: temNotaMeus,
   criarNota: (titulo, caderno) => criarNotaMeus({ db, uid: user.uid, titulo, caderno }),
 };
+// PDF ou imagem de Meus materiais na tela dividida, com o caderno ao lado (página e nota guardadas em mat['p_' + id])
+function estudarArquivo(a, opc) {
+  abrirDivisao({ k: 'p_' + a.id, t: a.nome, arquivo: { url: () => urlArquivoMeus(db, user.uid, a), mime: a.mime, caderno: a.caderno || '' } },
+    { membro: () => membro, hoje, toast, render: () => { if (aba === 'meus') render(); }, salvar: salvarMat, caderno: cadernoAoLado }, opc);
+}
 function salvarMat(k, v) {
   const m = { ...(membro.mat || {}) }; if (v) m[k] = v; else delete m[k]; membro.mat = m;
   return updateDoc(doc(db, 'gastosMembros', user.uid), { ['mat.' + k]: v || deleteField() });
@@ -1110,7 +1116,12 @@ const LIGAR = {
       if (novo && /^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) setDoc(doc(db, 'diario', user.uid, 'goa', d.data), { enviado: true, em: serverTimestamp() }, { merge: true }).catch(() => {}); // voo lançado = dia do GOA marcado como preenchido
       return id; },
     render: () => { if (aba === 'goa') render(); } }); },
-  meus(c){ ligarMeus(c, { db, user: () => user, toast, render: () => { if (aba === 'meus') render(); } }); },
+  meus(c){
+    ligarMeus(c, { db, user: () => user, toast, render: () => { if (aba === 'meus') render(); }, estudar: (a) => estudarArquivo(a) });
+    // a página recarregou com um arquivo pessoal aberto na tela dividida: abre de novo (só depois de os arquivos chegarem)
+    const k = membro && divisaoParaReabrir('p_'), a = k && arquivoMeus(k.slice(2));
+    if (a) { estudarArquivo(a, { reaberta: true }); toast('A página recarregou. O arquivo e o caderno voltaram.'); }
+  },
   anotacoes(c){ ligarAnotacoes(c, { db, user: () => user, membro: () => membro, anotacoes: () => anotacoes, toast, render: () => { if (aba === 'anotacoes') render(); } }); },
   conversoes(c){ montarConversor(c.querySelector('#cvSlot')); },
   navegacao(c){ ligarNavegacao(c, { toast }); },

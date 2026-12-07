@@ -14,6 +14,7 @@ Todos os recursos abaixo foram baixados em 29/10/2026 e são gratuitos. Os de li
 | Foto "Robinson R22 beta N2584F FDK MD1" | Acroterion, https://commons.wikimedia.org/wiki/File:Robinson_R22_beta_N2584F_FDK_MD1.jpg | CC BY-SA 4.0 | Fase 1, foto do exterior (`fotos/r22-exterior.jpg`) |
 | Foto "Robinson R22 Cockpit-001" | NJR ZA, https://commons.wikimedia.org/wiki/File:Robinson_R22_Cockpit-001.jpg | CC BY-SA 3.0 | Fase 1, foto do cockpit (`fotos/r22-cockpit.jpg`) |
 | Three.js | https://threejs.org | MIT | Motor 3D |
+| PDF.js (pdfjs-dist 4.10.38) | Mozilla, https://mozilla.github.io/pdf.js/ | Apache 2.0 | Leitor dos PDFs de Meus materiais na tela dividida (`src/hangar/leitorpdf.js`) |
 
 Texto de crédito exigido pelo Sketchfab (CC-BY):
 - This work is based on "Robinson R44" (https://sketchfab.com/3d-models/robinson-r44-36e3498a5dc54d16a6d964f9b525deb8) by syarifudinirfan701 (https://sketchfab.com/syarifudinirfan701) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

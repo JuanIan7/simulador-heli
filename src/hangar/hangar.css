@@ -725,6 +725,7 @@ line.pb-gl.zero{stroke:var(--tinta3);stroke-dasharray:3 3}
 .mm-envio [data-fmt]{flex:1 1 130px;min-height:48px;font-size:16px}
 .mm-envio-pronto .btn,.mm-envio-pronto button{flex:1 1 130px;min-height:46px;justify-content:center;text-align:center}
 .mm-envio-pronto[hidden]{display:none}
+.mm-arq-txt .mm-estudar{margin-top:6px;align-self:flex-start}
 
 /* ---------- caderno: editor de página das notas (Meus materiais) ---------- */
 .cdn{--cdn-papel:#FFFEFA;--cdn-tinta:#1B1714;--cdn-pauta:#C3D2EA;--cdn-margem:#E9A5A5;--s:1;display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
@@ -905,3 +906,11 @@ html.ed-aberta,html.ed-aberta body{overflow:hidden}
 @media(min-width:800px),(orientation:landscape) and (min-width:560px){.ed-corpo{flex-direction:row}.ed-barra{height:auto;width:14px;cursor:col-resize}.ed-barra i{width:4px;height:44px}}
 .ed-curto{display:none}
 @media(max-width:560px){.ed-topo{gap:6px 8px}.ed-fechar{order:-2;padding:5px 10px}.ed-tit{order:-1;flex:1 1 0;font-size:14px}.ed-longo{display:none}.ed-curto{display:inline}.ed-topo .mt-pag{flex:1 1 auto}.ed-modos button{padding:3px 10px}}
+/* arquivo de Meus materiais na tela dividida (leitor próprio, leitorpdf.js) */
+.ed-arq{position:relative;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px;box-sizing:border-box}
+.ed-arq>img{display:block;max-width:100%;margin:0 auto;background:#fff}
+.ed-arq>iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.ed-abrindo{color:#fff;text-align:center;margin:40px 0}
+.lp-folha{position:relative;width:100%;max-width:1100px;margin:0 auto 8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.lp-folha canvas{display:block;width:100%;height:100%}
+.lp-num{position:absolute;right:6px;bottom:4px;font:600 11px system-ui;color:#777;background:rgba(255,255,255,.85);padding:1px 5px;border-radius:6px}

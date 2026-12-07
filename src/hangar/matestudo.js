@@ -198,35 +198,58 @@ let divisao = null, reabriu = false;
 const CHAVE_ABERTA = 'hangar-divisao-aberta'; // material com a tela dividida aberta nesta aba do navegador (some ao fechar)
 const previa = (link) => { const m = /drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/.exec(link || ''); return m ? `https://drive.google.com/file/d/${m[1]}/preview` : ''; };
 
+// i: { k, t, link } (material do Drive) ou { k, t, arquivo: { url() → blob, mime, caderno } } (PDF ou imagem de Meus materiais).
+// O arquivo pessoal abre no leitor próprio (leitorpdf.js): volta na página guardada e anota sozinho a página em que a pessoa está.
 export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
   if (divisao) return;
   try { sessionStorage.setItem(CHAVE_ABERTA, i.k); } catch {}
-  const cad = ctx.caderno, k = i.k;
+  const cad = ctx.caderno, k = i.k, arq = i.arquivo || null;
   let st = ctx.membro()?.mat?.[k];
-  if (!reaberta && (!st || st.s !== 'e')) {   // abrir com o caderno já é estar estudando
+  if (arq) { if (!st) { st = { em: ctx.hoje() }; ctx.salvar(k, st).catch(() => {}); } }
+  else if (!reaberta && (!st || st.s !== 'e')) {   // abrir com o caderno já é estar estudando
     st = { ...(st?.nota ? { nota: st.nota } : {}), s: 'e', em: st?.s === 'e' ? st.em : ctx.hoje(), ...(st?.p ? { p: st.p } : {}) };
     ctx.salvar(k, st).catch(() => {}); ctx.toast('Fixado em Estudando agora');
   }
   st ||= {};
   let quer = st.nota || '';
-  const url = previa(i.link);
+  const url = arq ? '' : previa(i.link);
   const el = document.createElement('div'); el.className = 'ed'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Estudar com o caderno ao lado');
   let p = 50;
   el.innerHTML = `<header class="ed-topo">
-      <button type="button" class="ed-fechar" data-ed="fechar">← Materiais</button>
+      <button type="button" class="ed-fechar" data-ed="fechar">← ${arq ? 'Meus materiais' : 'Materiais'}</button>
       <b class="ed-tit">${esc(i.t)}</b>
       <label class="mt-pag" title="Página em que parei"><span class="ed-longo">Parei na pág.</span><span class="ed-curto">Pág.</span><input type="number" inputmode="numeric" min="1" max="9999" id="edPag" value="${esc(st.p || '')}" aria-label="Página em que parei"></label>
       <div class="ed-modos" role="group" aria-label="O que mostrar"><button type="button" data-edm="mat" aria-pressed="false">Material</button><button type="button" data-edm="dois" aria-pressed="true">Os dois</button><button type="button" data-edm="cad" aria-pressed="false">Caderno</button></div>
-      <a class="btn mini" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" title="Abrir o material em outra aba">↗</a>
+      <a class="btn mini" ${arq ? 'hidden data-ed-fora' : `href="${esc(i.link)}"`} target="_blank" rel="noopener noreferrer" title="Abrir o material em outra aba">↗</a>
     </header>
-    <p class="ed-pag-aviso" role="status"${st.p ? '' : ' hidden'}>${st.p ? `Você parou na pág. ${esc(st.p)}. O leitor abre na pág. 1: role até a pág. ${esc(st.p)}.` : ''}</p>
+    <p class="ed-pag-aviso" role="status"${st.p && !arq ? '' : ' hidden'}>${st.p && !arq ? `Você parou na pág. ${esc(st.p)}. O leitor abre na pág. 1: role até a pág. ${esc(st.p)}.` : ''}</p>
     <div class="ed-corpo" data-modo="dois">
-      <div class="ed-mat">${url ? `<iframe src="${esc(url)}" title="${esc(i.t)}" allow="fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>`
+      <div class="ed-mat">${arq ? '<div class="ed-arq"><p class="ed-abrindo">Abrindo…</p></div>' : url ? `<iframe src="${esc(url)}" title="${esc(i.t)}" allow="fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>`
         : `<div class="ed-semprevia"><p>Este material não abre aqui dentro (não é um arquivo do Google Drive).</p><a class="btn pri" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Abrir em outra aba</a><p class="sub">Deixe a outra aba ao lado e use o caderno aqui.</p></div>`}</div>
       <div class="ed-barra" role="separator" aria-label="Arraste para mudar o tamanho das duas metades" tabindex="0"><i></i></div>
       <div class="ed-cad"><div class="ed-cad-topo"><span class="sub">📝 Seu caderno<span class="ed-longo"> (o mesmo de Meus materiais)</span></span><button type="button" class="mini pri" data-ed="nova">＋ Nota deste material</button></div><div class="ed-cad-in"></div></div>
     </div>`;
   document.body.appendChild(el); document.documentElement.classList.add('ed-aberta');
+  // arquivo de Meus materiais: monta o blob e abre no leitor próprio (PDF) ou como imagem
+  let leitor = null, urlArq = '', vivo = true, guardaPag = 0;
+  const campoPag = el.querySelector('#edPag');
+  if (arq) (async () => {
+    const caixa = el.querySelector('.ed-arq');
+    try {
+      urlArq = await arq.url(); if (!vivo) return URL.revokeObjectURL(urlArq);
+      const fora = el.querySelector('[data-ed-fora]'); fora.href = urlArq; fora.hidden = false;
+      if (arq.mime.startsWith('image/')) { caixa.innerHTML = `<img src="${urlArq}" alt="${esc(i.t)}">`; return; }
+      const { abrirPdf } = await import('./leitorpdf.js');
+      leitor = await abrirPdf(caixa, urlArq, { pagina: +st.p || 1, aoMudarPagina: (n) => {
+        campoPag.value = n; clearTimeout(guardaPag);
+        guardaPag = setTimeout(() => { const a = ctx.membro()?.mat?.[k] || {}; if (a.p !== n) ctx.salvar(k, { ...a, p: n }).catch(() => {}); }, 1500);
+      } });
+      if (!vivo) leitor.fechar();
+    } catch (er) {
+      if (!vivo) return;
+      caixa.innerHTML = urlArq ? `<iframe src="${urlArq}" title="${esc(i.t)}"></iframe>` : `<div class="ed-semprevia"><p>Não deu para abrir o arquivo (${esc(er.code || er.message || er)}).</p></div>`;
+    }
+  })();
   const pane = el.querySelector('.ed-cad-in'), corpo = el.querySelector('.ed-corpo');
   // a proporção das duas metades é guardada por orientação: lado a lado (l) ou um em cima do outro (c)
   const chaveP = () => 'hangar-divisao-' + (getComputedStyle(corpo).flexDirection === 'row' ? 'l' : 'c');
@@ -241,7 +264,9 @@ export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
   const guardarNota = () => { const v = cad.vendo(), a = ctx.membro()?.mat?.[k]; if (a && v.t === 'nota' && v.id !== a.nota) ctx.salvar(k, { ...a, nota: v.id }).catch(() => {}); };
   const fechar = (voltar = true) => {
     if (!divisao) return;
-    cad.assentar(); guardarNota();
+    cad.assentar(); guardarNota(); vivo = false; leitor?.fechar();
+    if (guardaPag && campoPag.value) { clearTimeout(guardaPag); const a = ctx.membro()?.mat?.[k] || {}, n = +campoPag.value; if (a.p !== n) ctx.salvar(k, { ...a, p: n }).catch(() => {}); }
+    if (urlArq) setTimeout(() => URL.revokeObjectURL(urlArq), 1000);
     try { sessionStorage.removeItem(CHAVE_ABERTA); } catch {}
     removeEventListener('popstate', aoVoltar); removeEventListener('resize', lerP); el.remove(); document.documentElement.classList.remove('ed-aberta'); divisao = null;
     if (voltar && history.state?.hangarDivisao) history.back();
@@ -258,15 +283,16 @@ export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
     if (b.dataset.ed === 'fechar') return fechar();
     if (b.dataset.ed === 'nova') {
       b.disabled = true;
-      try { const v = cad.vendo(), id = await cad.criarNota(i.t, v.t === 'caderno' ? v.id : ''); cad.ir('nota', id); const a = ctx.membro()?.mat?.[k]; if (a) ctx.salvar(k, { ...a, nota: id }).catch(() => {}); desenhar(); ctx.toast('Nota criada e ligada a este material'); }
+      try { const v = cad.vendo(), id = await cad.criarNota(i.t, v.t === 'caderno' ? v.id : (arq?.caderno || '')); cad.ir('nota', id); const a = ctx.membro()?.mat?.[k]; if (a) ctx.salvar(k, { ...a, nota: id }).catch(() => {}); desenhar(); ctx.toast('Nota criada e ligada a este material'); }
       catch (er) { ctx.toast('Não deu para criar a nota (' + (er.code || er.message) + ').'); }
       b.disabled = false;
     }
   });
-  el.querySelector('#edPag').onchange = (e) => {
+  campoPag.onchange = (e) => {
     const a = ctx.membro()?.mat?.[k]; if (!a) return;
     const pg = Math.max(0, Math.min(9999, Math.round(+e.target.value || 0))), v = { ...a }; if (pg) v.p = pg; else delete v.p;
-    ctx.salvar(k, v).then(() => { ctx.toast(pg ? `Página ${pg} guardada` : 'Página apagada'); const av = el.querySelector('.ed-pag-aviso'); av.hidden = !pg; av.textContent = pg ? `Você parou na pág. ${pg}. O leitor abre na pág. 1: role até a pág. ${pg}.` : ''; }, () => ctx.toast('Não salvou. Tente de novo.'));
+    if (leitor && pg) { clearTimeout(guardaPag); leitor.ir(pg, false); }
+    ctx.salvar(k, v).then(() => { ctx.toast(pg ? `Página ${pg} guardada` : 'Página apagada'); if (arq) return; const av = el.querySelector('.ed-pag-aviso'); av.hidden = !pg; av.textContent = pg ? `Você parou na pág. ${pg}. O leitor abre na pág. 1: role até a pág. ${pg}.` : ''; }, () => ctx.toast('Não salvou. Tente de novo.'));
   };
   // arrastar a barra do meio (a camada por cima impede o PDF de engolir o movimento)
   const barra = el.querySelector('.ed-barra');
@@ -285,3 +311,5 @@ export function abrirDivisao(i, ctx, { reaberta = false } = {}) {
 // (forcar = pedido da própria tela do caderno, que sempre redesenha)
 export function redesenharDivisao(forcar = false) { if (divisao && (forcar || !divisao.digitando())) divisao.desenhar(); }
 export const divisaoAberta = () => !!divisao;
+// chave do material que estava aberto na tela dividida antes de a página recarregar (uma vez só, como nos Materiais)
+export function divisaoParaReabrir(prefixo) { if (divisao) return ''; let k = ''; try { k = sessionStorage.getItem(CHAVE_ABERTA) || ''; } catch {} return k.startsWith(prefixo) ? k : ''; }
