@@ -18,7 +18,7 @@ import { telaNavegacao, ligarNavegacao } from './navegacao.js';
 import { telaPlanoVoo, ligarPlanoVoo } from './planovoo.js';
 import { telaPesoBal, ligarPesoBal } from './pesobal.js';
 import { telaApps, ligarApps } from './apps.js';
-import { telaMateriais, ligarMateriais, cartaoEstudando, redesenharDivisao, abrirDivisao, divisaoParaReabrir } from './matestudo.js';
+import { telaMateriais, ligarMateriais, cartaoEstudando, redesenharDivisao, abrirDivisao, divisaoParaReabrir, divisaoAberta } from './matestudo.js';
 import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from '../gastos/nomes.js';
 import { calcular, caixaPix, alertaAcertos, ligarPix, digitandoPix } from '../gastos/contas.js';
 import { telaCompras, ligarCompras, digitandoCompras } from './compras.js';
@@ -286,6 +286,9 @@ function conteudoParaDuvidas() {
 
 // ---------- telas ----------
 function render() {
+  // PDF de Meus materiais aberto com o caderno ao lado: a aba por trás não se redesenha, senão puxa a folha
+  // do caderno (o editor é um só) para trás da tela dividida. Ao fechar a tela dividida, ela se redesenha.
+  if (aba === 'meus' && divisaoAberta()) { redesenharDivisao(); return; }
   if (grupoDe(aba) >= 0) ultimoDoGrupo[grupoDe(aba)] = aba;
   pontoAbas();
   const c = $('#conteudo'), y = window.scrollY;
