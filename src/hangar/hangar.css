@@ -913,4 +913,12 @@ html.ed-aberta,html.ed-aberta body{overflow:hidden}
 .ed-abrindo{color:#fff;text-align:center;margin:40px 0}
 .lp-folha{position:relative;width:100%;max-width:1100px;margin:0 auto 8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .lp-folha canvas{display:block;width:100%;height:100%}
-.lp-num{position:absolute;right:6px;bottom:4px;font:600 11px system-ui;color:#777;background:rgba(255,255,255,.85);padding:1px 5px;border-radius:6px}
+.lp-num{position:absolute;right:6px;bottom:4px;z-index:3;pointer-events:none;font:600 11px system-ui;color:#777;background:rgba(255,255,255,.85);padding:1px 5px;border-radius:6px}
+/* camada de texto do pdf.js (regras tiradas do pdf_viewer.css, Apache 2.0): letras transparentes por cima do desenho, só para selecionar e copiar */
+.lp-folha .textLayer{position:absolute;inset:0;overflow:clip;opacity:1;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.lp-folha .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.lp-folha .textLayer span.markedContent{top:0;height:0}
+.lp-folha .textLayer ::selection{background:rgba(0,90,255,.3)}
+.lp-folha .textLayer br::selection{background:transparent}
+.lp-folha .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;-webkit-user-select:none;user-select:none}
+.lp-folha .textLayer.selecting .endOfContent{top:0}

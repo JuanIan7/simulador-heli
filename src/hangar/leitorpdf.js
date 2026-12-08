@@ -2,6 +2,8 @@
 // Usa o pdf.js (Mozilla, licença Apache 2.0), carregado só quando alguém abre um PDF pessoal.
 // Diferente do leitor do Google Drive, este sabe em que página a pessoa está: abre na página guardada
 // e avisa (aoMudarPagina) quando ela rola para outra, para o "Parei na pág." se preencher sozinho.
+// Por cima de cada página vai a camada de texto do pdf.js (letras invisíveis no mesmo lugar das do desenho),
+// para dar para marcar um trecho com o mouse ou o dedo, copiar e colar no caderno. PDF escaneado (foto) não tem texto.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import trabalhador from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
@@ -32,8 +34,18 @@ export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {
     const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     f.style.aspectRatio = `${base.width} / ${base.height}`;
     await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-    if (!vivo) return;
+    if (!vivo || feitas.get(n) !== larg) return;
     f.querySelector('canvas')?.remove(); f.prepend(cv);
+    // camada de texto para selecionar e copiar (na escala da tela, sem o dpr)
+    try {
+      const vt = pg.getViewport({ scale: larg / base.width });
+      const tl = document.createElement('div'); tl.className = 'textLayer';
+      tl.style.setProperty('--scale-factor', String(vt.scale));
+      const camada = new pdfjs.TextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: vt });
+      await camada.render();
+      if (!vivo || feitas.get(n) !== larg) return;
+      f.querySelector('.textLayer')?.remove(); f.insertBefore(tl, f.querySelector('.lp-num'));
+    } catch { /* sem texto: a página continua só para ler */ }
   }
   const olho = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) desenhar(+e.target.dataset.n).catch(() => feitas.delete(+e.target.dataset.n)); }), { root: caixa, rootMargin: '600px 0px' });
   folhas.forEach((f) => olho.observe(f));
