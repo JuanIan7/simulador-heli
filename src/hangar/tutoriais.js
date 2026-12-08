@@ -3,6 +3,10 @@
 // para o site continuar leve. Vídeo novo: subir na pasta do Drive e acrescentar uma linha em TUTORIAIS (o mais novo aparece primeiro).
 export const TUTORIAIS_PASTA = '1MiDfnPVzufwQsT3R8PUkgxX0mLFs9UMs';
 export const TUTORIAIS = [
+  { id: 'caderno-2026-12-08', data: '2026-12-08', dur: '3 min 2 s', drive: '14d8XFOCJ9LfZRbsOfgkOwqqSBg7VFEbh',
+    titulo: 'Meus materiais, o caderno e o PDF com o caderno ao lado',
+    desc: 'O caderno digital só seu, em Estudo › Meus materiais: escrever, desenhar, figuras prontas, folha e régua, enviar em PDF ou Word. E como estudar um PDF com o caderno do lado, copiando trechos do PDF para a nota.',
+    topicos: ['Meus materiais: notas, cadernos e arquivos, só você vê', 'A folha do caderno: Texto, Ditar, Desenho, Figuras e Página', 'Enviar a nota ou o caderno em PDF ou Word', 'Estudar com caderno: PDF de um lado, caderno do outro', 'Selecionar texto no PDF e colar no caderno'] },
   { id: 'apresentacao-2026-11-20', data: '2026-11-20', dur: '3 min 56 s', drive: '1Zw5lKKYGydzBVInLPJLeQ1mFD4z4ezUz',
     titulo: 'Como funciona o Hangar e o que tem de novo',
     desc: 'Um passeio pelo Hangar inteiro, com legenda: como navegar, Tempo, Conversões, a calculadora científica, Checklists, Treino, Estudo, Materiais, o botão Dúvidas, com o atendente de inteligência artificial, e esta aba de Tutoriais.',
