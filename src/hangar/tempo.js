@@ -275,11 +275,16 @@ const proximas = (l, n = 4, max = 250) => ESTACOES.filter((e) => !e.semMetar).ma
 // O texto é entendido por regras simples (ICAO, cidade, "perto de mim"): o METAR e a leitura linha a linha vêm sempre do decodificador fixo, sem IA inventando dado.
 // Chave opcional da API-REDEMET (DECEA): fica só no localStorage deste aparelho, nunca no código do site. Sem chave (ou se falhar), usa a VATSIM/NOAA.
 const CHAVE_RM = 'tempo-redemet-key';
-const chaveRm = () => { try { return localStorage.getItem(CHAVE_RM) || ''; } catch { return ''; } };
+const chaveLocal = () => { try { return localStorage.getItem(CHAVE_RM) || ''; } catch { return ''; } };
+// Chave da turma (08/12/2026, pedido do Juan): ele guarda uma vez em turmaConfig/redemet (só membros logados leem, só ele grava)
+// e todo mundo da turma usa a REDEMET sem colar nada. A chave deste aparelho, se houver, vale primeiro.
+let chaveTurma = '', admTempo = false;
+export function definirChaveTurma(v) { chaveTurma = typeof v === 'string' ? v.trim() : ''; }
+const chaveRm = () => chaveLocal() || chaveTurma;
 let perg = { q: '', carregando: false, itens: null, msg: '' };
 const semAcento = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const FONTE_CHAVE = 'tempo-fonte';
-const fonteTempo = () => { try { return localStorage.getItem(FONTE_CHAVE) === 'redemet' && chaveRm() ? 'redemet' : 'vatsim'; } catch { return 'vatsim'; } };
+const fonteTempo = () => { try { return chaveRm() && localStorage.getItem(FONTE_CHAVE) !== 'vatsim' ? 'redemet' : 'vatsim'; } catch { return 'vatsim'; } };
 const RM = 'REDEMET (DECEA)', VT = 'VATSIM/NOAA';
 const dtRm = (d) => d.toISOString().slice(0, 13).replace(/[-T]/g, '');
 // Mensagens da REDEMET (METAR e SPECI, ou TAF) dos últimos `horas` h, em texto cru, achando qualquer string de mensagem na resposta.
@@ -347,18 +352,23 @@ function blocoPerg({ e, m, fonte }) {
 function caixaPergunta() {
   const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
   const ex = [...new Set([...proximas(localAtual(), 2).map((e) => `METAR agora de ${e.icao}`), 'METARs agora perto de mim', 'METAR agora de Curitiba'])];
-  const tem = !!chaveRm();
+  const tem = !!chaveLocal(), daTurma = !!chaveTurma;
   return `<div class="caixa" id="tpPerg"><div class="cab"><h3>Pergunte ao tempo</h3><span class="sub">METAR + explicação linha a linha</span></div>
     <form id="tpPForm" class="linha-acao"><input id="tpPQ" value="${esc(perg.q)}" style="flex:1 1 220px" placeholder="Ex.: METAR agora de SBBI" autocomplete="off" maxlength="120"><button class="pri" type="submit">Perguntar</button>${SR ? '<button type="button" id="tpPMic" aria-label="Perguntar falando">🎤</button>' : ''}</form>
     <div class="chips">${ex.map((x) => `<button type="button" class="chip" data-tp-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     ${perg.carregando ? '<p class="sub">Buscando o METAR…</p>' : ''}${perg.msg ? `<p class="sub" style="color:var(--perigo)">${esc(perg.msg)}</p>` : ''}
     ${(perg.itens || []).map(blocoPerg).join('')}
-    <details class="tp-ler"><summary>Chave da API REDEMET (opcional) ${tem ? '· ativa neste aparelho' : ''}</summary>
-      <p class="sub">Com a chave, a pergunta usa o METAR oficial do DECEA; sem ela (ou se falhar), usa a VATSIM/NOAA. A chave fica só neste aparelho: não vai para o site nem para a turma.</p>
+    <details class="tp-ler"><summary>Chave da API REDEMET (opcional) ${tem ? '· ativa neste aparelho' : daTurma ? '· da turma, já ativa' : ''}</summary>
+      <p class="sub">Com a chave, o Tempo usa o METAR e o TAF oficiais do DECEA; sem ela (ou se a REDEMET falhar), usa a VATSIM/NOAA.
+      ${daTurma ? '<b>A turma já tem uma chave guardada pelo Juan: não precisa fazer nada.</b> Só cole uma chave abaixo se quiser usar a sua neste aparelho.' : 'Cole abaixo a chave recebida por e-mail: ela fica só neste aparelho.'}</p>
+      ${admTempo ? `<div class="tp-turma"><p class="sub"><b>Chave da turma</b> (só você vê este quadro): ${daTurma ? 'guardada. Todo membro logado usa sem colar nada, em qualquer aparelho.' : 'nenhuma. Guarde uma para a turma toda usar a REDEMET.'}</p>
+        <form id="tpTurmaForm" class="linha-acao"><input id="tpTurmaChave" type="password" style="flex:1 1 220px" placeholder="${daTurma ? 'digite para trocar a chave da turma' : 'cole aqui a chave para a turma'}" autocomplete="off"><button class="pri" type="submit">Guardar para a turma</button>${tem ? '<button type="button" id="tpTurmaDaqui">Usar a deste aparelho</button>' : ''}${daTurma ? '<button type="button" id="tpTurmaTira">Tirar da turma</button>' : ''}</form></div>` : ''}
+      ${admTempo ? '<p class="sub" style="margin-bottom:0"><b>Só neste aparelho</b> (vale antes da chave da turma):</p>' : ''}
       <form id="tpChaveForm" class="linha-acao"><input id="tpChave" type="password" style="flex:1 1 220px" placeholder="${tem ? 'chave guardada (digite para trocar)' : 'cole aqui a chave recebida por e-mail'}" autocomplete="off"><button class="pri" type="submit">Guardar</button>${tem ? '<button type="button" id="tpChaveTira">Remover</button>' : ''}</form></details></div>`;
 }
 
-export function telaTempo() {
+export function telaTempo({ admin = false } = {}) {
+  admTempo = admin;
   const l = localAtual(), est = proximas(l);
   const atalhos = ['SISY', 'SBBI', 'SBCT', 'SBJV', 'SBFL'].map((k) => ESTACOES.find((e) => e.icao === k));
   const fo = fonteTempo();
@@ -482,7 +492,7 @@ export async function carregarTempo(render, forcar) {
   } finally { carregando = false; }
   render();
 }
-export function ligarTempo(c, { toast, render }) {
+export function ligarTempo(c, { toast, render, turma = null }) {
   const ir = async (novo) => { local = novo; guardar(); ultima = null; await carregarTempo(render, true); };
   c.querySelectorAll('[data-tp-est]').forEach((b) => b.onclick = () => ir(porEstacao(ESTACOES.find((e) => e.icao === b.dataset.tpEst))));
   c.querySelector('#tpForm').onsubmit = async (e) => {
@@ -510,7 +520,14 @@ export function ligarTempo(c, { toast, render }) {
     try { r.start(); toast('Pode falar…'); } catch { toast('O microfone não abriu.'); }
   });
   c.querySelector('#tpChaveForm').onsubmit = (e) => { e.preventDefault(); const v = c.querySelector('#tpChave').value.trim(); if (!v) return; try { localStorage.setItem(CHAVE_RM, v); toast('Chave guardada neste aparelho.'); } catch { toast('Não deu para guardar a chave.'); } render(); };
-  c.querySelector('#tpChaveTira')?.addEventListener('click', () => { try { localStorage.removeItem(CHAVE_RM); } catch {} toast('Chave removida.'); render(); });
+  c.querySelector('#tpChaveTira')?.addEventListener('click', () => { try { localStorage.removeItem(CHAVE_RM); } catch {} toast(chaveTurma ? 'Chave deste aparelho removida. Continua valendo a da turma.' : 'Chave removida.'); render(); });
+  // só o administrador recebe `turma` (gravar ou tirar a chave em turmaConfig/redemet)
+  const naTurma = async (v) => { try { await (v ? turma.salvar(v) : turma.tirar()); toast(v ? 'Chave guardada para a turma toda.' : 'Chave tirada da turma.'); } catch (er) { toast('Não deu: ' + (er.code || er.message)); } };
+  if (turma) {
+    c.querySelector('#tpTurmaForm')?.addEventListener('submit', (e) => { e.preventDefault(); const v = c.querySelector('#tpTurmaChave').value.trim(); if (v) naTurma(v); });
+    c.querySelector('#tpTurmaDaqui')?.addEventListener('click', () => { const v = chaveLocal(); if (v) naTurma(v); });
+    c.querySelector('#tpTurmaTira')?.addEventListener('click', () => naTurma(''));
+  }
   c.querySelectorAll('[data-tp-fonte]').forEach((b) => b.onclick = () => {
     const f = b.dataset.tpFonte;
     if (f === 'redemet' && !chaveRm()) { toast('Primeiro guarde a chave da REDEMET (caixa "Pergunte ao tempo" › Chave da API REDEMET).'); return; }

@@ -28,7 +28,7 @@ import { telaProvas, ligarProvas, emProva, totalQuestoes } from './provas.js';
 import { telaContrato } from './contrato.js';
 import { telaFotos, ligarFotos } from './fotos.js';
 import { telaGoa, ligarGoa, prepararSemVoo } from './goaficha.js';
-import { telaTempo, ligarTempo, resumoInicio } from './tempo.js';
+import { telaTempo, ligarTempo, resumoInicio, definirChaveTurma } from './tempo.js';
 import { montarConversor } from './conversor.js';
 import { telaDuvidas, ligarDuvidas, digitandoDuvidas, pontoDuvidas } from './duvidas.js';
 import { limpar, limparNome, linkSeguro, ligarMascaras } from '../entrada.js';
@@ -639,6 +639,7 @@ const ckAbrir = (c) => c.querySelectorAll('[data-ckabrir]').forEach(b => b.addEv
 const IDS = CRONO.flatMap(d => d.itens.map(i => i.id));
 const feitos = (m) => IDS.filter(id => m?.estudo?.[id]).length;
 // Materiais: marcação de estudo de cada um, em gastosMembros/{uid}.mat (ver matestudo.js)
+const ehAdm = () => !!(user?.email && user.emailVerified && ADMINS.includes(user.email));
 const ctxMat = () => ({ membro, ARQ, SN, mats, linkSeguro, uid: user?.uid, DRIVE_PASTA });
 // O caderno de Meus materiais desenhado dentro da tela dividida dos Materiais (o material de um lado, o caderno do outro)
 const cadernoAoLado = {
@@ -662,7 +663,7 @@ if (daUrl) { try { localStorage.setItem(CHAVE_CODIGO, daUrl); } catch {} history
 const codigoGuardado = () => { try { return localStorage.getItem(CHAVE_CODIGO); } catch { return null; } };
 
 onAuthStateChanged(auth, async (u) => {
-  user = u; parar.forEach((f) => f()); parar = []; membro = null; grupo = null; membros = []; horasTurma = null; voosProntos = false; horasProntas = false; gastos = []; minhasDuvidas = []; faqDuvidas = []; pendDuvidas = null; errDuvidas = '';
+  user = u; parar.forEach((f) => f()); parar = []; definirChaveTurma(''); membro = null; grupo = null; membros = []; horasTurma = null; voosProntos = false; horasProntas = false; gastos = []; minhasDuvidas = []; faqDuvidas = []; pendDuvidas = null; errDuvidas = '';
   conta();
   if (!u) return telaLogin();
   try { const s = await getDoc(doc(db, 'gastosMembros', u.uid)); membro = s.exists() ? s.data() : null; }
@@ -746,6 +747,8 @@ function abrir() {
   parar.push(onSnapshot(collection(db, 'faq'), (s) => { faqDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => {}));
   parar.push(onSnapshot(query(collection(db, 'duvidas'), where('status', '==', 'aguardando')), (s) => { pendDuvidas = s.docs.map((d) => ({ id: d.id, ...d.data() })); redDuv(); }, () => { pendDuvidas = null; }));
   // Meus materiais: só os do próprio usuário (cadernos, notas e arquivos)
+  // chave da REDEMET guardada pelo Juan para a turma toda (aba Tempo)
+  parar.push(onSnapshot(doc(db, 'turmaConfig', 'redemet'), (s) => { definirChaveTurma(s.data()?.chave); if (aba === 'tempo') render(); }, () => definirChaveTurma('')));
   parar.push(...ouvirMeus({ db, uid: user.uid, aoMudar: () => { if (aba === 'meus' && !digitandoMeus()) render(); else redesenharDivisao(); } }));
   parar.push(onSnapshot(collection(db, 'anotacoes'), (s) => {
     anotacoes = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.em?.seconds || 9e9) - (a.em?.seconds || 9e9)); errAnotacoes = '';
@@ -888,7 +891,7 @@ inicio(){
       <div class="titulo">Período</div><div class="sub">Formação prática de 03/11 a 31/12/2026.</div></div>
   </div>`;
 },
-tempo(){ return telaTempo(); },
+tempo(){ return telaTempo({ admin: ehAdm() }); },
 conversoes(){ return `<div class="cab"><h2>Conversões e calculadoras</h2></div><div id="cvSlot"></div>`; },
 compras(){ return telaCompras(compras, errCompras); },
 anotacoes(){ return telaAnotacoes(anotacoes, errAnotacoes); },
@@ -1133,7 +1136,8 @@ const LIGAR = {
   pesobal(c){ ligarPesoBal(c, { toast }); },
   apps(c){ ligarApps(c); },
   duvidas(c){ ligarDuvidas(c, { db, app, user: () => user, membro: () => membro, minhas: () => minhasDuvidas, faq: () => faqDuvidas, pendentes: () => pendDuvidas, conteudo: conteudoParaDuvidas, toast, render: () => { if (aba === 'duvidas') render(); } }); },
-  tempo(c){ ligarTempo(c, { decodificarMetar, toast, render: () => { if (aba === 'tempo') render(); } }); },
+  tempo(c){ ligarTempo(c, { decodificarMetar, toast, render: () => { if (aba === 'tempo') render(); },
+    turma: ehAdm() ? { salvar: (chave) => setDoc(doc(db, 'turmaConfig', 'redemet'), { chave, em: serverTimestamp() }), tirar: () => deleteDoc(doc(db, 'turmaConfig', 'redemet')) } : null }); },
   // botão do link da turma (fica no Início; vale para qualquer tela que o tenha)
   linkTurma(){ const bt = $('#btLink'); if (!bt) return; bt.onclick = () => { const link = $('#lkTurma').value;
       if (navigator.share) navigator.share({ title: 'Hangar da Turma', text: 'Hangar da Turma do PPH: estudo, materiais, gastos e diário de voo. Entre com o seu Google:', url: link }).catch(() => {});

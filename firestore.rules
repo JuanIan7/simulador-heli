@@ -191,6 +191,12 @@ service cloud.firestore {
       allow delete: if admin() || atendente();
     }
     // Base de conhecimento do atendente: texto dos manuais da turma, em trechos por página. Só membros leem (não vai no site público).
+    // Configurações da turma: todos os membros leem, só o Juan grava. turmaConfig/redemet = { chave, em } (aba Tempo, 08/12/2026).
+    match /turmaConfig/{id} {
+      allow read: if daTurma();
+      allow create, update: if admin() && (!('chave' in request.resource.data) || (request.resource.data.chave is string && request.resource.data.chave.size() <= 200));
+      allow delete: if admin();
+    }
     match /duvidasBase/{id} {
       allow read: if membroGastos() || admin() || atendente();
       allow write: if admin();
