@@ -23,7 +23,7 @@ import { nomesOcupados, opcoesNomes, entrarComNome, erroNome } from '../gastos/n
 import { calcular, caixaPix, alertaAcertos, ligarPix, digitandoPix } from '../gastos/contas.js';
 import { telaCompras, ligarCompras, digitandoCompras } from './compras.js';
 import { telaAnotacoes, ligarAnotacoes, digitandoAnotacoes } from './anotacoes.js';
-import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus, vendoMeus, temNotaMeus, assentarMeus, irMeus, criarNotaMeus, arquivoMeus, urlArquivoMeus } from './meus.js';
+import { telaMeus, ligarMeus, ouvirMeus, digitandoMeus, vendoMeus, temNotaMeus, assentarMeus, irMeus, criarNotaMeus, arquivoMeus, urlArquivoMeus, baixarDriveMeus, copiaMeus, criarCopiaMeus, lerMarcasMeus, gravarMarcasMeus, drivePronto } from './meus.js';
 import { telaProvas, ligarProvas, emProva, totalQuestoes } from './provas.js';
 import { telaContrato } from './contrato.js';
 import { telaFotos, ligarFotos } from './fotos.js';
@@ -347,6 +347,7 @@ const NOVIDADES = {
 // Turma (20/11/2026): material novo só da turma + regra dos 3 dias. No Início aparece só o que chegou há até 3 dias;
 // depois o item fica apenas na aba Materiais, como os outros. (Fica no modelo, então sobrevive ao gerar.py.)
 const NOVIDADES_TURMA = [
+  { id: 'marcar-pdf-2026-12-09', data: '2026-12-09', titulo: 'Marcar e escrever no PDF', desc: 'Ao estudar um PDF com o caderno ao lado, use a barra em cima do PDF: caneta, marca-texto (passe à mão ou selecione o trecho e toque em Marca-texto), texto e borracha. A marcação é só sua: ao marcar um material da turma, ele vira uma cópia sua em Estudo › Meus materiais, e as marcações ficam lá.', aba: 'materiais' },
   { id: 'tutorial-caderno-2026-12-08', data: '2026-12-08', titulo: 'Vídeo novo: o caderno e o PDF com o caderno ao lado', desc: 'Em Turma › Tutoriais: vídeo de 3 minutos mostrando Meus materiais, as ferramentas do caderno, o envio em PDF ou Word, o Estudar com caderno e como copiar um trecho do PDF para a sua nota (agora dá para selecionar o texto do PDF).', aba: 'tutoriais' },
   { id: 'estudar-pdf-2026-12-07', data: '2026-12-07', titulo: 'Seus PDFs com o caderno ao lado', desc: 'Em Estudo › Meus materiais: cada PDF ou imagem que você guardou tem o botão Estudar com caderno. O arquivo abre de um lado e o caderno do outro, para anotar enquanto lê. O PDF volta na página em que você parou e guarda sozinho a página enquanto você rola.', aba: 'meus' },
   { id: 'enviar-caderno-2026-12-05', data: '2026-12-05', titulo: 'Enviar caderno ou nota em PDF ou Word', desc: 'Em Estudo › Meus materiais: abra um caderno ou uma nota e toque em Enviar. Escolha PDF ou Word e mande pelo WhatsApp, e-mail ou baixe. O caderno com mais de uma nota vai com sumário: tocar no nome da nota leva direto à página dela. No PDF as folhas saem como estão na tela; no Word o texto vem editável, para continuar escrevendo, com os desenhos no mesmo lugar.', aba: 'meus' },
@@ -647,10 +648,20 @@ const cadernoAoLado = {
   digitando: digitandoMeus, vendo: vendoMeus, ir: irMeus, assentar: assentarMeus, temNota: temNotaMeus,
   criarNota: (titulo, caderno) => criarNotaMeus({ db, uid: user.uid, titulo, caderno }),
 };
-// PDF ou imagem de Meus materiais na tela dividida, com o caderno ao lado (página e nota guardadas em mat['p_' + id])
+// Marcações no PDF (09/12/2026): ficam em Meus materiais. PDF da turma marcado vira uma cópia lá (meus.js, copiaMeus).
+const marcasMeus = {
+  drivePronto, // sem a chave do Drive, o material da turma abre no leitor do Drive (sem marcação), como antes
+  baixarDrive: (id, progresso) => baixarDriveMeus(id, progresso),
+  copia: (origem) => copiaMeus(origem),
+  criarCopia: (d) => criarCopiaMeus({ db, uid: user.uid, ...d }),
+  ler: (id) => lerMarcasMeus(db, user.uid, id),
+  gravar: (id, n, json) => gravarMarcasMeus(db, user.uid, id, n, json),
+};
+// PDF ou imagem de Meus materiais na tela dividida, com o caderno ao lado (página e nota guardadas em mat['p_' + id];
+// a cópia de um material da turma usa a chave do material, para a página e a nota serem as mesmas dos dois lados)
 function estudarArquivo(a, opc) {
-  abrirDivisao({ k: 'p_' + a.id, t: a.nome, arquivo: { url: () => urlArquivoMeus(db, user.uid, a), mime: a.mime, caderno: a.caderno || '' } },
-    { membro: () => membro, hoje, toast, render: () => { if (aba === 'meus') render(); }, salvar: salvarMat, caderno: cadernoAoLado }, opc);
+  abrirDivisao({ k: a.origem || 'p_' + a.id, t: a.nome, arquivo: { id: a.id, url: () => urlArquivoMeus(db, user.uid, a), mime: a.mime, caderno: a.caderno || '' } },
+    { membro: () => membro, hoje, toast, render: () => { if (aba === 'meus') render(); }, salvar: salvarMat, caderno: cadernoAoLado, meus: marcasMeus }, opc);
 }
 function salvarMat(k, v) {
   const m = { ...(membro.mat || {}) }; if (v) m[k] = v; else delete m[k]; membro.mat = m;
@@ -1159,7 +1170,7 @@ const LIGAR = {
     if (b.dataset.ckzerar) { ckGravar(ckSel, []); return render(); }
     const k = +b.dataset.ck, m = ckLer(ckSel), i = m.indexOf(k); if (i < 0) m.push(k); else m.splice(i, 1); ckGravar(ckSel, m); render(); }); },
   materiais(c){
-    ligarMateriais(c, { membro: () => membro, dados: ctxMat, hoje, toast, render: () => { if (aba === 'materiais') render(); }, salvar: salvarMat, caderno: cadernoAoLado });
+    ligarMateriais(c, { membro: () => membro, dados: ctxMat, hoje, toast, render: () => { if (aba === 'materiais') render(); }, salvar: salvarMat, caderno: cadernoAoLado, meus: marcasMeus });
     c.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); irPara(b.dataset.ir); }));
     c.querySelectorAll('[data-matdel]').forEach(b => b.onclick = () => { if (confirm('Tirar este material da lista?')) deleteDoc(doc(db, 'materiais', b.dataset.matdel)).catch(() => toast('Não deu para tirar.')); });
     $('#fMat').onsubmit = async (e) => {

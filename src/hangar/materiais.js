@@ -1,6 +1,10 @@
 // PDFs da turma: pasta "Hangar da Turma PPH - Materiais" no Google Drive do Juan (juanhanzi), compartilhada com a turma.
 // Chave → ID do arquivo no Drive. O acesso é controlado pelo compartilhamento do Drive, não por este código.
 export const DRIVE_PASTA = '1jaLyYlGZjE-0Cwhdh2JquXO3PQKyJsOX';
+// Chave da API do Google Drive, só para ler os PDFs da turma no leitor do Hangar (marcações, 09/12/2026).
+// Restrita no Google Cloud ao site (juanian7.github.io) e à API do Drive; fica à vista no site como a do Firebase.
+// Vazia: o material da turma abre no leitor do Drive, sem marcação.
+export const DRIVE_CHAVE = '';
 export const DRIVE = {
   r22poh: '1U18cR5OA835v16XSYfuFwXoxwdydgoX6', r22br: '1laLhfk7-REFFYkUIeMZGy7br5__zxw3J',
   delanir: '1AfM1lX8n_6AihFlSxpmhGF0S4kPdwUjB', resumao: '10oFtjjEf-XWrJv_IoKekL1j98N7HLUAo',

@@ -86,11 +86,20 @@ service cloud.firestore {
         allow read, delete: if doJuan(uid);
         allow create, update: if doJuan(uid) && txt(request.resource.data, 'nome', 120)
           && request.resource.data.mime in ['application/pdf', 'image/jpeg']
-          && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 20
-          && txt(request.resource.data, 'nota', 40) && txt(request.resource.data, 'caderno', 40) && txt(request.resource.data, 'mini', 40000);
+          && request.resource.data.partes is int
+          // cópia de material da turma (09/12/2026): partes 0 e o id do arquivo no Drive; o PDF é lido do Drive, a cópia guarda as marcações
+          && ((request.resource.data.partes >= 1 && request.resource.data.partes <= 20)
+            || (request.resource.data.partes == 0 && request.resource.data.drive is string && request.resource.data.drive.matches('^[A-Za-z0-9_-]{10,80}$')))
+          && txt(request.resource.data, 'nota', 40) && txt(request.resource.data, 'caderno', 40) && txt(request.resource.data, 'mini', 40000)
+          && txt(request.resource.data, 'origem', 40);
         match /partes/{n} {
           allow read, delete: if doJuan(uid);
           allow create, update: if doJuan(uid) && request.resource.data.b64 is string && request.resource.data.b64.size() <= 700000;
+        }
+        // marcações feitas no PDF (marcapdf.js), uma por página
+        match /marcas/{n} {
+          allow read, delete: if doJuan(uid);
+          allow create, update: if doJuan(uid) && request.resource.data.camada is string && request.resource.data.camada.size() <= 300000;
         }
       }
     }

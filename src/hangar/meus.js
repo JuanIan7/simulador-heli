@@ -5,6 +5,10 @@
 //          `pag` = tipo de folha, régua e tamanho (JSON); `texto` é a cópia sem formatação, para a busca e o resumo da lista.
 //        estudoPessoal/{uid}/arquivos/{id} = { nome, mime, tamanho, partes, nota, caderno, mini, naPagina, em } + partes/{n} = { b64 }
 //          naPagina = imagem colocada dentro da folha da nota (não aparece na lista de arquivos; some junto com a nota).
+//        estudoPessoal/{uid}/arquivos/{id}/marcas/{página} = { camada, em }: marcações feitas no PDF (marcapdf.js), uma por página; `marcas: true` no arquivo.
+//        Cópia de material da turma (09/12/2026): ao marcar um PDF da aba Materiais, ele vira um arquivo daqui com `origem` (chave do material),
+//          `drive` (id do arquivo no Drive da turma) e `partes: 0`: a cópia guarda só as marcações e lê o PDF do Drive, sem duplicar o arquivo
+//          no banco (o plano grátis tem 1 GB para a turma inteira, e os PDFs da escola chegam a 19 MB).
 // Arquivos ficam no próprio Firestore, em partes de até 700 mil caracteres (mesmo esquema dos documentos do Diário de voo):
 // o Firebase Storage exige o plano pago. PDF até 10 MB; imagem é comprimida no aparelho antes de subir; vídeo não entra.
 import { doc, setDoc, updateDoc, deleteDoc, getDocs, collection, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
@@ -12,6 +16,7 @@ import { criarCaderno } from './caderno.js';
 import { FIGURAS_BOMBEIRO } from './figuras.js';
 import { ligarAppCheck } from './goaficha.js';
 import { divisaoAberta } from './matestudo.js';
+import { DRIVE_CHAVE } from './materiais.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const limpa = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -104,7 +109,7 @@ function cartaoArquivo(a) {
   const img = a.mime.startsWith('image/');
   return `<div class="mm-arq">
     <button type="button" class="mm-arq-abre" data-mm-abrir="${esc(a.id)}" aria-label="Abrir ${esc(a.nome)}">${img && a.mini ? `<img src="${esc(a.mini)}" alt="" loading="lazy">` : `<span class="mm-ico">${img ? '🖼️' : '📄'}</span>`}</button>
-    <div class="mm-arq-txt"><b>${esc(a.nome)}</b><span class="sub">${img ? 'imagem' : 'PDF'} · ${tam(a.tamanho || 0)}${a.em ? ' · ' + dataTxt(a.em) : ''}</span>
+    <div class="mm-arq-txt"><b>${esc(a.nome)}</b><span class="sub">${img ? 'imagem' : a.origem ? 'PDF da turma' : 'PDF'}${a.tamanho ? ' · ' + tam(a.tamanho) : ''}${a.em ? ' · ' + dataTxt(a.em) : ''}${a.marcas ? ' · ✏️ com suas marcações' : ''}</span>
       ${divisaoAberta() ? '' : `<button type="button" class="mini pri mm-estudar" data-mm-estudar="${esc(a.id)}" title="Abrir ${img ? 'a imagem' : 'o PDF'} de um lado e o caderno do outro, para anotar">📖 Estudar com caderno</button>`}</div>
     <button type="button" class="mini fantasma" data-mm-arqdel="${esc(a.id)}" aria-label="Apagar ${esc(a.nome)}">×</button></div>`;
 }
@@ -242,11 +247,46 @@ async function guardarNaPagina({ db, uid }, notaId, arq, nome) {
 export const arquivoMeus = (id) => dados.arquivos.find((x) => x.id === id) || null;
 export const urlArquivoMeus = (db, uid, a) => montar(db, uid, a);
 async function montar(db, uid, a) {
+  if (a.drive) return (await baixarDriveMeus(a.drive)).url;
   const s = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', a.id, 'partes'));
   const b64 = s.docs.sort((x, y) => +x.id - +y.id).map((d) => d.data().b64).join('');
   const bin = atob(b64), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return URL.createObjectURL(new Blob([u8], { type: a.mime }));
+}
+
+// ---------- marcações no PDF e cópia de material da turma (09/12/2026) ----------
+// PDF da turma: o download comum do Drive recusa pedido vindo de outro site; só a API do Drive aceita, com uma chave
+// que libera o Drive (DRIVE_CHAVE, em materiais.js; arquivo "qualquer pessoa com o link"). Sem a chave, quem chama volta ao leitor do Drive.
+export const drivePronto = !!DRIVE_CHAVE;
+export async function baixarDriveMeus(id, progresso = () => {}) {
+  if (!DRIVE_CHAVE) throw new Error('falta a chave do Drive');
+  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true&key=' + DRIVE_CHAVE);
+  if (!r.ok) throw new Error('o Drive respondeu ' + r.status);
+  const total = +r.headers.get('content-length') || 0, partes = [];
+  let veio = 0;
+  if (r.body?.getReader) { const ler = r.body.getReader(); for (;;) { const { done, value } = await ler.read(); if (done) break; partes.push(value); veio += value.length; if (total) progresso(Math.round((veio / total) * 100)); } }
+  else partes.push(new Uint8Array(await r.arrayBuffer()));
+  const blob = new Blob(partes, { type: 'application/pdf' });
+  const cab = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
+  if (cab !== '%PDF-') throw new Error('o arquivo não está aberto a quem tem o link');
+  return { url: URL.createObjectURL(blob), tamanho: blob.size };
+}
+export const copiaMeus = (origem) => dados.arquivos.find((a) => a.origem === origem && !a.naPagina) || null;
+export async function criarCopiaMeus({ db, uid, nome, origem, drive, tamanho = 0 }) {
+  const ref = doc(collection(db, 'estudoPessoal', uid, 'arquivos'));
+  await setDoc(ref, { nome: limpa(nome, 120) || 'Material da turma', mime: 'application/pdf', tamanho, partes: 0, drive, origem: limpa(origem, 40), nota: '', caderno: '', mini: '', marcas: true, em: serverTimestamp() });
+  return ref.id;
+}
+export async function lerMarcasMeus(db, uid, id) {
+  const s = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', id, 'marcas'));
+  return new Map(s.docs.map((d) => [+d.id, d.data().camada || '']));
+}
+export async function gravarMarcasMeus(db, uid, id, n, json) {
+  const ref = doc(db, 'estudoPessoal', uid, 'arquivos', id, 'marcas', String(n));
+  if (!json) await deleteDoc(ref); else await setDoc(ref, { camada: json, em: serverTimestamp() });
+  const a = dados.arquivos.find((x) => x.id === id);
+  if (json && a && !a.marcas) { a.marcas = true; updateDoc(doc(db, 'estudoPessoal', uid, 'arquivos', id), { marcas: true }).catch(() => {}); }
 }
 
 function verImagem(url, nome) {
@@ -260,6 +300,8 @@ function verImagem(url, nome) {
 async function apagarArquivo(db, uid, a) {
   const s = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', a.id, 'partes'));
   await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
+  const mk = await getDocs(collection(db, 'estudoPessoal', uid, 'arquivos', a.id, 'marcas'));
+  await Promise.all(mk.docs.map((d) => deleteDoc(d.ref)));
   await deleteDoc(doc(db, 'estudoPessoal', uid, 'arquivos', a.id));
 }
 

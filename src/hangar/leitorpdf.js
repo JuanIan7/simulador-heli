@@ -9,7 +9,7 @@ import trabalhador from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = trabalhador;
 
-// caixa: elemento que rola; url: blob do PDF. Devolve { ir(pagina), total, fechar() }.
+// caixa: elemento que rola; url: blob do PDF. Devolve { ir(pagina), total, folhas, fechar() } (folhas: as páginas, para a camada de marcação).
 export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {} } = {}) {
   const pdf = await pdfjs.getDocument({ url, isEvalSupported: false }).promise;
   const total = pdf.numPages;
@@ -20,7 +20,7 @@ export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {
   const folhas = [];
   for (let n = 1; n <= total; n++) {
     const f = document.createElement('div'); f.className = 'lp-folha'; f.dataset.n = n; f.style.aspectRatio = `1 / ${prop}`;
-    f.innerHTML = `<span class="lp-num">${n}</span>`;
+    f.dataset.prop = prop; f.innerHTML = `<span class="lp-num">${n}</span>`;
     caixa.appendChild(f); folhas.push(f);
   }
   const feitas = new Map(); // n -> largura em que foi desenhada
@@ -33,6 +33,7 @@ export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), vp = pg.getViewport({ scale: (larg / base.width) * dpr });
     const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     f.style.aspectRatio = `${base.width} / ${base.height}`;
+    if (+f.dataset.prop !== base.height / base.width) { f.dataset.prop = base.height / base.width; f.dispatchEvent(new Event('lp-tamanho')); } // a camada de marcação (marcapdf.js) acompanha
     await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
     if (!vivo || feitas.get(n) !== larg) return;
     f.querySelector('canvas')?.remove(); f.prepend(cv);
@@ -58,7 +59,9 @@ export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {
   };
   caixa.addEventListener('scroll', () => { clearTimeout(espera); espera = setTimeout(medir, 250); }, { passive: true });
   // ao mudar a largura (arrastar a barra do meio, girar o celular), redesenha mantendo a mesma página à vista
-  const ro = new ResizeObserver(() => { const n = atual || 1; feitas.clear(); folhas.forEach((f) => olho.unobserve(f)); folhas.forEach((f) => olho.observe(f)); ir(n, false); });
+  // (só a largura importa: mudar a altura, como quando a barra de marcação cresce, não mexe na rolagem)
+  let largRo = 0;
+  const ro = new ResizeObserver(() => { const w = Math.round(caixa.clientWidth); if (w === largRo) return; const primeira = !largRo; largRo = w; if (primeira) return; const n = atual || 1; feitas.clear(); folhas.forEach((f) => olho.unobserve(f)); folhas.forEach((f) => olho.observe(f)); ir(n, false); });
   ro.observe(caixa);
   function ir(n, avisar = true) {
     n = Math.max(1, Math.min(total, Math.round(+n || 1)));
@@ -66,5 +69,5 @@ export async function abrirPdf(caixa, url, { pagina = 1, aoMudarPagina = () => {
     if (avisar) { atual = n; aoMudarPagina(n, total); } else atual = n;
   }
   requestAnimationFrame(() => ir(pagina, false));
-  return { ir, total, fechar() { vivo = false; olho.disconnect(); ro.disconnect(); pdf.destroy(); } };
+  return { ir, total, folhas, fechar() { vivo = false; olho.disconnect(); ro.disconnect(); pdf.destroy(); } };
 }

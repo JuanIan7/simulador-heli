@@ -89,3 +89,33 @@ html.ed-aberta,html.ed-aberta body{overflow:hidden}
 .lp-folha .textLayer br::selection{background:transparent}
 .lp-folha .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;-webkit-user-select:none;user-select:none}
 .lp-folha .textLayer.selecting .endOfContent{top:0}
+
+/* Marcações no PDF (09/12/2026, marcapdf.js): barra no topo do material e camada por cima de cada página */
+.ed-mat.mp-com{display:flex;flex-direction:column}
+.ed-mat.mp-com>.ed-arq{flex:1;height:auto;min-height:0}
+.mp-barra{flex:none;background:var(--painel);border-bottom:1px solid var(--linha);padding:4px 6px 3px;display:flex;flex-direction:column;gap:3px}
+.mp-linha,.mp-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.mp-opcoes[hidden]{display:none}
+.mp-bt{min-height:38px;min-width:42px;padding:2px 8px;border-radius:10px;font-size:15px;line-height:1;display:inline-flex;align-items:center;gap:5px}
+.mp-bt[aria-pressed="true"]{background:var(--laranja);color:var(--sobre-laranja,#fff);border-color:transparent}
+.mp-bt:disabled{opacity:.4}
+.mp-rot{font-size:12.5px}
+@media(max-width:520px){.mp-rot{display:none}.mp-bt{min-width:40px;justify-content:center}}
+.mp-cor{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--c);border:2px solid var(--linha)}
+.mp-cor[aria-pressed="true"]{outline:3px solid var(--laranja);outline-offset:1px;border-color:#fff}
+.mp-esp{width:34px;height:30px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.mp-esp i{display:block;width:var(--t);height:var(--t);border-radius:50%;background:currentColor}
+.mp-esp[aria-pressed="true"]{outline:2px solid var(--laranja)}
+.mp-sep{width:1px;height:22px;background:var(--linha);margin:0 3px}
+.mp-aviso{margin:0;font-size:12px;line-height:1.3;opacity:.85}
+.lp-folha{container-type:inline-size;isolation:isolate}
+.mp-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;mix-blend-mode:multiply;overflow:hidden}
+.mp-txts{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.mp-tx{position:absolute;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;line-height:1.25;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.25em;padding:0 2px;outline:none;border-radius:3px;-webkit-user-select:text;user-select:text}
+.lp:not([data-mp="ler"]) .mp-svg{pointer-events:auto;touch-action:none;cursor:crosshair}
+.lp[data-mp="x"] .mp-svg{cursor:text;touch-action:pan-x pan-y pinch-zoom}
+.lp[data-mp="b"] .mp-svg{cursor:cell}
+.lp:not([data-mp="ler"]) .textLayer{pointer-events:none}
+.lp[data-mp="x"] .mp-tx,.lp[data-mp="b"] .mp-tx{pointer-events:auto}
+.lp[data-mp="x"] .mp-tx{outline:1px dashed rgba(26,115,232,.7);background:rgba(255,255,255,.55)}
+.lp[data-mp="x"] .mp-tx:focus{outline:2px solid #1A73E8;background:rgba(255,255,255,.85)}
