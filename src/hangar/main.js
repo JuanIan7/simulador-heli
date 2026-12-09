@@ -347,6 +347,7 @@ const NOVIDADES = {
 // Turma (20/11/2026): material novo só da turma + regra dos 3 dias. No Início aparece só o que chegou há até 3 dias;
 // depois o item fica apenas na aba Materiais, como os outros. (Fica no modelo, então sobrevive ao gerar.py.)
 const NOVIDADES_TURMA = [
+  { id: 'minimos-heli-2026-12-09', data: '2026-12-09', titulo: 'Tempo com os mínimos do helicóptero', desc: 'A aba Tempo e o decodificador de METAR passam a usar os mínimos do helicóptero da ICA 100-4 (item 3.3.1): teto de 600 ft e visibilidade de 1.500 m. Antes usavam os de avião (1.500 ft e 5 km). Abaixo de 1.500 ft de teto ou 5 km de visibilidade, o Tempo mostra atenção (amarelo). Onde a VAC publicar mínimos próprios, valem os da carta.', aba: 'tempo' },
   { id: 'marcar-pdf-2026-12-09', data: '2026-12-09', titulo: 'Marcar e escrever no PDF', desc: 'Ao estudar um PDF com o caderno ao lado, use a barra em cima do PDF: caneta, marca-texto (passe à mão ou selecione o trecho e toque em Marca-texto), texto e borracha. A marcação é só sua: ao marcar um material da turma, ele vira uma cópia sua em Estudo › Meus materiais, e as marcações ficam lá.', aba: 'materiais' },
   { id: 'tutorial-caderno-2026-12-08', data: '2026-12-08', titulo: 'Vídeo novo: o caderno e o PDF com o caderno ao lado', desc: 'Em Turma › Tutoriais: vídeo de 3 minutos mostrando Meus materiais, as ferramentas do caderno, o envio em PDF ou Word, o Estudar com caderno e como copiar um trecho do PDF para a sua nota (agora dá para selecionar o texto do PDF).', aba: 'tutoriais' },
   { id: 'estudar-pdf-2026-12-07', data: '2026-12-07', titulo: 'Seus PDFs com o caderno ao lado', desc: 'Em Estudo › Meus materiais: cada PDF ou imagem que você guardou tem o botão Estudar com caderno. O arquivo abre de um lado e o caderno do outro, para anotar enquanto lê. O PDF volta na página em que você parou e guarda sozinho a página enquanto você rola.', aba: 'meus' },
@@ -1075,14 +1076,14 @@ function decodificarMetar(txt){
     else if (/^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)+$/.test(g) || /^(\+|-)?(TS|SH)$/.test(g)) fen.push(g);
     else if (g==='RMK') break; }
   if (nuvens.length) r.push(['Nuvens', nuvens.join('; ')]); if (fen.length) r.push(['Tempo presente', fen.join(' ') + ' (BR névoa úmida, FG nevoeiro, RA chuva, DZ chuvisco, TS trovoada, SH pancada, HZ névoa seca)']);
-  const ok = (vis==null||vis>=5000) && (teto==null||teto>=1500);
+  const ok = (vis==null||vis>=1500) && (teto==null||teto>=600); // mínimos de helicóptero, ICA 100-4 item 3.3.1
   return { r, vfr: ok, teto, vis };
 }
 function mostrarMetar(){
   const d = decodificarMetar($('#mtIn').value);
   $('#mtOut').innerHTML = `<dl class="decod">${d.r.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
-    <div class="selo ${d.vfr?'ok':'pe'}" style="margin-top:6px">${d.vfr?'Acima dos mínimos VFR gerais (teto ≥ 1500 ft e visibilidade ≥ 5 km)':'Abaixo dos mínimos VFR gerais: teto < 1500 ft ou visibilidade < 5 km'}</div>
-    <p class="sub">Mínimos de referência do VFR em aeródromo controlado; helicóptero tem regras próprias na ICA 100-4. A decisão é do instrutor.</p>`;
+    <div class="selo ${d.vfr?'ok':'pe'}" style="margin-top:6px">${d.vfr?'Acima dos mínimos VFR de helicóptero (teto ≥ 600 ft e visibilidade ≥ 1.500 m)':'Abaixo dos mínimos VFR de helicóptero: teto < 600 ft ou visibilidade < 1.500 m'}</div>
+    <p class="sub">Mínimos de helicóptero da ICA 100-4 (item 3.3.1). Onde a VAC do aeródromo publicar mínimos próprios, valem os da carta (item 3.3.2). Avião usa teto de 1.500 ft e visibilidade de 5 km. A decisão é do instrutor.</p>`;
 }
 let mqI = 0;
 function metarQuiz(){

@@ -2,6 +2,7 @@
 // Fontes, todas gratuitas e sem chave: METAR pela VATSIM (espelho do NOAA, metar.vatsim.net), TAF pelo MET Norway (api.met.no),
 // previsão pela Open-Meteo (modelos ECMWF/GFS), nome de lugares pela Nominatim (OpenStreetMap). Horários em hora local (Brasília).
 // Os limites de "ok / atenção / abaixo" são referência da turma para o voo VFR de instrução no R22; a decisão é do instrutor.
+// Mínimos de helicóptero: ICA 100-4/2021, item 3.3.1 (teto 600 ft e visibilidade 1.500 m; a VAC pode publicar outros, item 3.3.2).
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHAVE = 'tempo-local';
@@ -80,10 +81,10 @@ export function classificar(r) {
   const pe = [], al = [], itens = [], k = {};
   const marca = (n, campo, curto, longo) => { (n === 'pe' ? pe : al).push(curto); itens.push({ n, campo, t: longo }); k[campo] = k[campo] === 'pe' ? 'pe' : n; };
   const vt = visTxt(r.vis, r.cavok), vv = `de ${vel} kt${raj ? ' com rajada de ' + raj + ' kt' : ''}`, ft = (v) => v.toLocaleString('pt-BR');
-  if (r.vis != null && r.vis < 5000) marca('pe', 'vis', `visibilidade ${r.vis} m`, `Visibilidade ${vt}: o mínimo é 5 km.`);
-  else if (r.vis != null && r.vis < 8000) marca('al', 'vis', `visibilidade ${r.vis} m`, `Visibilidade ${vt}: acima do mínimo de 5 km, mas abaixo de 8 km.`);
-  if (r.teto != null && r.teto < 1500) marca('pe', 'teto', `teto ${r.teto} ft`, `Teto ${ft(r.teto)} ft: o mínimo é 1.500 ft.`);
-  else if (r.teto != null && r.teto < 3000) marca('al', 'teto', `teto ${r.teto} ft`, `Teto ${ft(r.teto)} ft: acima do mínimo de 1.500 ft, mas abaixo de 3.000 ft.`);
+  if (r.vis != null && r.vis < 1500) marca('pe', 'vis', `visibilidade ${r.vis} m`, `Visibilidade ${vt}: o mínimo do helicóptero é 1.500 m (ICA 100-4).`);
+  else if (r.vis != null && r.vis < 5000) marca('al', 'vis', `visibilidade ${r.vis} m`, `Visibilidade ${vt}: acima do mínimo de 1.500 m do helicóptero, mas abaixo de 5 km.`);
+  if (r.teto != null && r.teto < 600) marca('pe', 'teto', `teto ${r.teto} ft`, `Teto ${ft(r.teto)} ft: o mínimo do helicóptero é 600 ft (ICA 100-4).`);
+  else if (r.teto != null && r.teto < 1500) marca('al', 'teto', `teto ${r.teto} ft`, `Teto ${ft(r.teto)} ft: acima do mínimo de 600 ft do helicóptero, mas abaixo de 1.500 ft; com 500 ft de folga das nuvens, o circuito fica baixo.`);
   if (vel > 20 || raj > 25) marca('pe', 'vento', `vento ${vel}${raj ? '/' + raj : ''} kt`, `Vento ${vv}: o máximo é 20 kt (rajada até 25 kt).`);
   else if (vel > 15 || raj > 20) marca('al', 'vento', `vento ${vel}${raj ? '/' + raj : ''} kt`, `Vento ${vv}: dentro do máximo de 20 kt, mas acima de 15 kt (ou rajada acima de 20 kt).`);
   if (/trovoada|granizo|nuvem funil|rajada súbita/.test(fen) || r.cb) {
@@ -191,8 +192,8 @@ function interpretar(m, e, l) {
     } else itens.push(`Vento de ${rumoTxt(d)} com ${r.vento.vel} kt${r.vento.raj ? ' e rajadas de ' + r.vento.raj : ''}. Pense na pista em uso e na componente de través.`);
     if (r.vento.raj && r.vento.raj - r.vento.vel >= 10) itens.push('Rajadas bem acima do vento médio: turbulência mecânica perto do solo e pairado mais difícil.');
   } else if (r.vento) itens.push('Vento calmo ou variável fraco: sem componente de través, mas menos sustentação de translação na decolagem.');
-  if (r.vis != null) itens.push(r.vis >= 8000 ? 'Visibilidade boa para o VFR.' : r.vis >= 5000 ? 'Visibilidade reduzida: ainda acima dos 5 km de referência, mas confira a tendência.' : 'Visibilidade abaixo dos 5 km de referência: fora dos mínimos para a instrução.');
-  if (r.teto != null) itens.push(r.teto >= 3000 ? `Teto de ${r.teto} ft: folga para o circuito e a área de treinamento.` : r.teto >= 1500 ? `Teto de ${r.teto} ft: dá para o circuito, mas o voo tem que ficar 500 ft abaixo das nuvens; a área de treino a 500 ft AGL fica apertada se baixar mais.` : `Teto de ${r.teto} ft: abaixo dos 1.500 ft de referência. Não é dia de instrução VFR enquanto isso não subir.`);
+  if (r.vis != null) itens.push(r.vis >= 5000 ? 'Visibilidade boa para o VFR.' : r.vis >= 1500 ? 'Visibilidade reduzida: acima do mínimo de 1.500 m do helicóptero (ICA 100-4), mas confira a tendência.' : 'Visibilidade abaixo de 1.500 m, o mínimo do helicóptero (ICA 100-4): fora dos mínimos para a instrução.');
+  if (r.teto != null) itens.push(r.teto >= 3000 ? `Teto de ${r.teto} ft: folga para o circuito e a área de treinamento.` : r.teto >= 1500 ? `Teto de ${r.teto} ft: dá para o circuito, mas o voo tem que ficar 500 ft abaixo das nuvens; a área de treino a 500 ft AGL fica apertada se baixar mais.` : r.teto >= 600 ? `Teto de ${r.teto} ft: acima do mínimo de 600 ft do helicóptero (ICA 100-4), mas baixo; mantendo 500 ft abaixo das nuvens, sobra pouca altura. Confira a VAC e a decisão do instrutor.` : `Teto de ${r.teto} ft: abaixo dos 600 ft, o mínimo do helicóptero (ICA 100-4). Não é dia de instrução VFR enquanto isso não subir.`);
   else if (r.nuvens.length) itens.push('Só FEW ou SCT: não forma teto, mas a base mais baixa é a referência para manter 500 ft abaixo das nuvens.');
   if (r.cb) itens.push('CB no METAR: trovoada por perto. Helicóptero de instrução fica no chão até passar.');
   if (r.temp != null && r.orv != null && r.temp - r.orv <= 2) itens.push('Temperatura colada no ponto de orvalho: nevoeiro e nuvens baixas podem se formar rápido, sobretudo de manhã cedo e ao anoitecer.');
@@ -245,7 +246,7 @@ const WMO = { 0: 'céu limpo', 1: 'quase limpo', 2: 'parcialmente nublado', 3: '
 function classificarHora(h) {
   const pe = [], al = [], k = {};
   const marca = (n, campo, t) => { (n === 'pe' ? pe : al).push(t); k[campo] = k[campo] === 'pe' ? 'pe' : n; };
-  if (h.vis != null && h.vis < 5000) marca('pe', 'vis', 'visibilidade abaixo de 5 km'); else if (h.vis != null && h.vis < 8000) marca('al', 'vis', 'visibilidade abaixo de 8 km');
+  if (h.vis != null && h.vis < 1500) marca('pe', 'vis', 'visibilidade abaixo de 1.500 m'); else if (h.vis != null && h.vis < 5000) marca('al', 'vis', 'visibilidade abaixo de 5 km');
   if (h.vel > 20 || h.raj > 25) marca('pe', 'vento', 'vento acima de 20 kt (ou rajada acima de 25)'); else if (h.vel > 15 || h.raj > 20) marca('al', 'vento', 'vento acima de 15 kt (ou rajada acima de 20)');
   if (h.cod >= 95 || h.cod === 45 || h.cod === 48) marca('pe', 'tempo', WMO[h.cod]);
   else if (h.cod >= 51) marca('al', 'tempo', WMO[h.cod]);
@@ -395,7 +396,7 @@ export function telaTempo({ admin = false } = {}) {
   <div class="caixa"><div class="cab"><h3>Previsão hora a hora em ${esc(l.nome.split(' (')[0])}</h3><span class="sub">modelo Open-Meteo</span></div>
     ${tabelaPrevisao()}
     <p class="sub">Na linha, a célula pintada é o parâmetro que puxou a cor: <span class="tp-c-pe tp-leg">vermelho</span> abaixo do mínimo, <span class="tp-c-al tp-leg">amarelo</span> atenção.</p>
-    <p class="sub">Cores: <span class="selo ok">ok</span> dentro da referência da turma · <span class="selo al">atenção</span> vento 15–20 kt, visibilidade 5–8 km, chuva ou nuvens baixas · <span class="selo pe">abaixo</span> vento acima de 20 kt (rajadas 25), visibilidade abaixo de 5 km, trovoada ou nevoeiro. O modelo não informa o teto: confira nuvens no METAR e no TAF.</p></div>
+    <p class="sub">Cores: <span class="selo ok">ok</span> dentro da referência da turma · <span class="selo al">atenção</span> vento 15–20 kt, visibilidade 1,5–5 km, chuva ou nuvens baixas · <span class="selo pe">abaixo</span> vento acima de 20 kt (rajadas 25), visibilidade abaixo de 1.500 m, trovoada ou nevoeiro. O modelo não informa o teto: confira nuvens no METAR e no TAF.</p><p class="sub">Mínimos do helicóptero (ICA 100-4, item 3.3.1): teto de 600 ft e visibilidade de 1.500 m. Onde a VAC do aeródromo publicar mínimos próprios, valem os da carta. Avião usa 1.500 ft e 5 km.</p></div>
   ${sites(l, est)}
   <p class="sub">Fontes: METAR da VATSIM (espelho da rede NOAA) ou da REDEMET/DECEA (você escolhe no topo), TAF do MET Norway ou da REDEMET, previsão da Open-Meteo (ECMWF/GFS), lugares do OpenStreetMap. Horários em hora de Brasília. ${lembrado() ? 'O último lugar fica guardado neste aparelho.' : ''}</p>`;
 }
