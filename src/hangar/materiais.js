@@ -3,8 +3,8 @@
 export const DRIVE_PASTA = '1jaLyYlGZjE-0Cwhdh2JquXO3PQKyJsOX';
 // Chave da API do Google Drive, só para ler os PDFs da turma no leitor do Hangar (marcações, 09/12/2026).
 // Restrita no Google Cloud ao site (juanian7.github.io) e à API do Drive; fica à vista no site como a do Firebase.
-// Vazia: o material da turma abre no leitor do Drive, sem marcação.
-export const DRIVE_CHAVE = '';
+// Criada em 09/12/2026 no projeto simulador-heli ("Hangar - leitura do Google Drive"). Vazia: o material da turma abre no leitor do Drive, sem marcação.
+export const DRIVE_CHAVE = 'AIzaSyA_KLBiTR54a6c5etJVs9Ya1nztCoVlhpg';
 export const DRIVE = {
   r22poh: '1U18cR5OA835v16XSYfuFwXoxwdydgoX6', r22br: '1laLhfk7-REFFYkUIeMZGy7br5__zxw3J',
   delanir: '1AfM1lX8n_6AihFlSxpmhGF0S4kPdwUjB', resumao: '10oFtjjEf-XWrJv_IoKekL1j98N7HLUAo',
