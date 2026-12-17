@@ -802,11 +802,15 @@ function pontoAbas() {
   $('#abas').innerHTML = `<div class="nv1" role="tablist" aria-label="Assuntos">${GRUPOS.map(([n, ks], i) => `<button role="tab" aria-selected="${i === g}" data-grupo="${i}">${n}<small>${ks.length} ${ks.length === 1 ? 'aba' : 'abas'}</small>${i === 0 && nNovas ? ponto('material novo') : ''}</button>`).join('')}<button class="nv-duv" role="tab" aria-selected="${g < 0}" data-aba="duvidas"><i aria-hidden="true">?</i>Dúvidas${nDuv ? ponto('dúvida nova') : ''}</button></div>
     ${g < 0 ? '' : `<div class="nv2" role="tablist" aria-label="Abas">${GRUPOS[g][1].map((k) => `<button class="aba" role="tab" aria-selected="${k === aba}" data-aba="${k}">${NOME_ABA[k]}${k === 'inicio' && nNovas ? ponto('material novo') : ''}</button>`).join('')}</div>`}`;
 }
+// Fim do curso: o Juan regressou de aeronave em 13/12/2026. Depois disso a contagem para e o cartão diário do GOA some.
+const FIM_CURSO = '2026-12-13';
+const cursoAcabou = () => hoje() > FIM_CURSO;
 function contagem() {
-  const dia = Math.floor((Date.parse(hoje()) - Date.parse('2026-11-03')) / 864e5) + 1;
+  const dia = Math.floor((Date.parse(cursoAcabou() ? FIM_CURSO : hoje()) - Date.parse('2026-11-03')) / 864e5) + 1;
   // dias efetivos de voo: datas diferentes com voo no Diário (ou dia marcado "voou") do próprio piloto
   const voados = new Set([...meusVoos.map((v) => v.data), ...meusDias.filter((d) => d.voou).map((d) => d.iso)].filter(Boolean)).size;
   const efet = voados ? `<span class="efet"><b>${voados}</b> ${voados === 1 ? 'dia efetivo de voo' : 'dias efetivos de voo'}</span>` : '';
+  if (cursoAcabou()) { $('#contagem').innerHTML = `<b>✅</b><span>curso concluído em 13/12 · ${dia} dias</span>` + efet; return; }
   $('#contagem').innerHTML = (dia < 1 ? `<b>${1 - dia}</b><span>dia(s) para o curso</span>` : dia <= 59 ? `<b>${dia}º</b><span>dia de curso</span>` : '') + (dia >= 1 ? efet : '');
 }
 function irPara(k) { aba = k; try { history.replaceState(null, '', '#' + k); } catch {} render(); window.scrollTo(0, 0); }
@@ -876,7 +880,7 @@ inicio(){
   const turma = membros.slice().sort((a,b) => (a.nome||'').localeCompare(b.nome||''));
   const faltam = (grupo?.pessoas || []).filter((p) => !membros.some((m) => m.nome === p));
   const pix = caixaPix(membro, trocandoPix);
-  return `${avisoNovo}${cartaoGoa()}${pix ? `<div class="caixa destaque">${pix}</div>` : ''}
+  return `${avisoNovo}${cursoAcabou() ? '' : cartaoGoa()}${pix ? `<div class="caixa destaque">${pix}</div>` : ''}
   <div class="caixa"><div class="cab"><div class="rotulo">Seus acertos da turma</div><button class="mini" data-ir="gastos">Ver os gastos</button></div>
     ${alertaAcertos(calcular(gastos), membro.nome, membros, gastos)}
     ${membro.pix && !trocandoPix ? `<p class="sub">Sua chave Pix: <b>${esc(membro.pix)}</b> <button class="mini" data-pix-trocar>Trocar</button></p>` : ''}</div>
